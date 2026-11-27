@@ -1,0 +1,13 @@
+**
+!docker/
+docker/*
+!docker/Dockerfile
+!docker/entrypoint.py
+!docker/vendor/
+!docker/vendor/SharedWastelandsServer.exe
+!LICENSE
+!src/
+!src/coop-plugin/
+!src/coop-plugin/third_party/
+!src/coop-plugin/third_party/enet/
+!src/coop-plugin/third_party/enet/LICENSE

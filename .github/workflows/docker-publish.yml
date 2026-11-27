@@ -1,0 +1,32 @@
+name: Publish dedicated server image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./docker/fetch-server.sh
+      - run: bash docker/tests/native.sh
+      - run: docker build -f docker/Dockerfile -t shared-wastelands:0.4.5 .
+      - run: bash docker/tests/smoke.sh shared-wastelands:0.4.5
+      - name: Publish to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          docker tag shared-wastelands:0.4.5 ghcr.io/isyuricunha/shared-wastelands:0.4.5
+          docker push ghcr.io/isyuricunha/shared-wastelands:0.4.5
+      - name: Publish to Docker Hub
+        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+        run: |
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          docker tag shared-wastelands:0.4.5 "$DOCKERHUB_USERNAME/shared-wastelands:0.4.5"
+          docker push "$DOCKERHUB_USERNAME/shared-wastelands:0.4.5"
