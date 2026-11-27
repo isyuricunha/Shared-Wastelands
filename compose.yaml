@@ -70,6 +70,8 @@ services:
     environment:
       WORLD_NAME: *world-name
       PANEL_PASSWORD: "change-me-before-use"
+      PANEL_ALLOW_WEAK_PASSWORD: "0" # Only for isolated trusted VPN testing
+      PANEL_SECURE_COOKIE: "0" # Set to 1 behind an HTTPS reverse proxy
       PYTHONUNBUFFERED: "1"
     ports:
       # Change PANEL_PASSWORD before enabling. Use VPN or TLS, not public HTTP.

@@ -61,7 +61,7 @@ The Astro 6.4.8 panel is not started by default. It is built as static assets an
 3. Open `http://127.0.0.1:27017` for local access, or use your own VPN/TLS endpoint. Username: `admin`.
 4. Use the status, world rule and lifecycle controls. Save explicit changes; rules configured in Compose take precedence when the game restarts.
 
-The panel exposes only the private Unix control socket, mounted read-only. No Docker socket, host shell, direct save mount or arbitrary command execution is provided. HTTP Basic authentication is not encryption: use TLS or a trusted encrypted VPN, never the public Internet over plain HTTP. The game uses UDP 27016, the panel TCP 27017.
+The panel exposes only the private Unix control socket, mounted read-only. No Docker socket, host shell, direct save mount or arbitrary command execution is provided. Sign in using the form; sessions use an expiring HttpOnly, SameSite=Strict cookie and are invalidated on logout or panel restart. Use TLS or a trusted encrypted VPN, never the public Internet over plain HTTP. Set PANEL_SECURE_COOKIE to 1 when serving over HTTPS. PANEL_ALLOW_WEAK_PASSWORD defaults to 0; enable only for isolated private testing. The game uses UDP 27016, the panel TCP 27017.
 
 Status shows lifecycle state, uptime, container memory, configured slots and recent sanitized supervisor events. `ready` means UDP is listening; Docker health independently checks an actual ENet transport handshake. Intentional panel stop leaves the supervisor alive and game health becomes unhealthy until started again. Unexpected game exit causes a container restart. A transport handshake is not full game login, authentication or gameplay.
 

@@ -1,5 +1,5 @@
 """Optional authenticated static Astro panel. No Docker socket or shell execution."""
-import base64
+import collections
 import hmac
 import json
 import mimetypes
@@ -7,8 +7,10 @@ import os
 from pathlib import Path
 import re
 import socket
+import secrets
 import time
 import threading
+from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -17,10 +19,26 @@ name = os.environ.get("WORLD_NAME", "default")
 password = os.environ.get("PANEL_PASSWORD", "")
 if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
     raise SystemExit("Invalid WORLD_NAME")
-if len(password) < 12 or password == "change-me-before-use":
+if not password or password == "change-me-before-use" or (len(password) < 12 and os.environ.get("PANEL_ALLOW_WEAK_PASSWORD") != "1"):
     raise SystemExit("Set a non-default PANEL_PASSWORD of at least 12 characters")
 static = Path("/opt/shared-wastelands/panel")
-auth = "Basic " + base64.b64encode(("admin:" + password).encode()).decode()
+secure_cookie = os.environ.get("PANEL_SECURE_COOKIE", "0") == "1"
+cookie_name = "sw_session"
+session_ttl = 8 * 60 * 60
+sessions = {}
+attempts = collections.deque(maxlen=10)
+session_lock = threading.Lock()
+
+def cookie_header(token, age):
+    return f"{cookie_name}={token}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict" + ("; Secure" if secure_cookie else "")
+
+def purge(now):
+    for key, expiry in list(sessions.items()):
+        if expiry <= now:
+            del sessions[key]
+    while attempts and attempts[0] <= now - 60:
+        attempts.popleft()
+
 
 def control(action, **fields):
     with socket.socket(socket.AF_UNIX) as conn:
@@ -56,15 +74,31 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
     def response(self, code, obj):
         self.send(code,json.dumps(obj).encode())
+    def token(self):
+        try:
+            jar=SimpleCookie(self.headers.get("Cookie",""))
+            return jar[cookie_name].value if cookie_name in jar else ""
+        except CookieError:
+            return ""
     def authorized(self):
-        value = self.headers.get("Authorization", "")
-        if hmac.compare_digest(value.encode(),auth.encode()):return True
-        time.sleep(0.25)
-        self.send(401,b'{"error":"Authentication required"}',extra={"WWW-Authenticate":'Basic realm="Shared Wastelands", charset="UTF-8"'})
-        return False
+        with session_lock:
+            purge(time.monotonic())
+            return self.token() in sessions
+    def redirect(self,path):
+        self.send(303,b"",extra={"Location":path})
     def do_GET(self):
-        if not self.authorized():return
         path = urlsplit(self.path).path
+        if path in ("/login","/login/"):
+            if self.authorized():
+                self.redirect("/")
+                return
+            path="/login/index.html"
+        elif not path.startswith("/_astro/") and path != "/license-yutheme.txt" and not self.authorized():
+            if path.startswith("/api/"):
+                self.response(401,{"error":"Authentication required"})
+            else:
+                self.redirect("/login")
+            return
         if path == "/api/status":
             try:self.response(200,control("status"))
             except (OSError,ValueError):self.response(503,{"error":"Supervisor unavailable"})
@@ -79,8 +113,8 @@ class Handler(BaseHTTPRequestHandler):
             self.response(404,{"error":"Not found"});return
         self.send(200,target.read_bytes(),mimetypes.guess_type(target)[0] or "application/octet-stream")
     def do_POST(self):
-        if not self.authorized():return
-        if self.path not in ("/api/rules","/api/control"):self.response(404,{"error":"Not found"});return
+        if self.path not in ("/api/login","/api/logout","/api/rules","/api/control"):
+            self.response(404,{"error":"Not found"});return
         host=self.headers.get("Host","")
         if self.headers.get("Origin") not in ("http://"+host,"https://"+host) or self.headers.get("X-SW-Panel")!="1" or self.headers.get_content_type()!="application/json":
             self.response(403,{"error":"Cross-origin request denied"});return
@@ -88,8 +122,38 @@ class Handler(BaseHTTPRequestHandler):
             length=int(self.headers.get("Content-Length","0"))
             if not 1<=length<=16384:raise ValueError()
             data=json.loads(self.rfile.read(length))
-            if not isinstance(data, dict):
-                raise ValueError("Invalid request")
+            if not isinstance(data,dict):raise ValueError("Invalid request")
+            if self.path == "/api/login":
+                username=data.get("username")
+                supplied=data.get("password")
+                if not isinstance(username,str) or not isinstance(supplied,str) or len(username)>128 or len(supplied)>512:
+                    raise ValueError("Invalid credentials")
+                valid=hmac.compare_digest(username.encode(),b"admin") & hmac.compare_digest(supplied.encode(),password.encode())
+                with session_lock:
+                    now=time.monotonic()
+                    purge(now)
+                    if len(attempts)>=10:
+                        self.send(429,b'{"error":"Too many attempts. Try again in one minute."}',extra={"Retry-After":"60"});return
+                    if valid:
+                        sessions.pop(self.token(),None)
+                        if len(sessions)>=64:
+                            sessions.pop(next(iter(sessions)))
+                        token=secrets.token_urlsafe(32)
+                        sessions[token]=now+session_ttl
+                    else:
+                        attempts.append(now)
+                if not valid:
+                    time.sleep(0.5)
+                    self.response(401,{"error":"Invalid username or password"});return
+                self.send(200,b'{"ok":true}',extra={"Set-Cookie":cookie_header(token,session_ttl)})
+                return
+            if not self.authorized():
+                self.response(401,{"error":"Authentication required"});return
+            if self.path == "/api/logout":
+                with session_lock:
+                    sessions.pop(self.token(),None)
+                self.send(200,b'{"ok":true}',extra={"Set-Cookie":cookie_header("",0)})
+                return
             if self.path == "/api/control":
                 action=data.get("action")
                 if action not in {"start","stop","restart","backup"} or data.get("confirm") is not True:

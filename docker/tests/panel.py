@@ -1,5 +1,5 @@
 """Integration test with a real game server and isolated, disposable Docker data."""
-import base64
+import http.cookiejar
 import json
 import re
 import secrets
@@ -21,17 +21,17 @@ def docker(*args, check=True):
     p = subprocess.run(["docker",*args], capture_output=True, text=True, timeout=115)
     if check and p.returncode: raise RuntimeError("Docker command failed: "+args[0])
     return p.stdout.strip()
+jar=http.cookiejar.CookieJar()
+opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
 def request(path, data=None, *, authenticated=True, origin=True):
     headers = {}
-    if authenticated:
-        headers["Authorization"] = "Basic "+base64.b64encode(("admin:"+password).encode()).decode()
     if data is not None:
         headers.update({"Content-Type":"application/json","X-SW-Panel":"1"})
         if origin: headers["Origin"] = url
         data = json.dumps(data).encode()
     req=urllib.request.Request(url+path, data=data, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=10) as res: return res.status,res.read()
+        with (opener.open(req, timeout=10) if authenticated else urllib.request.urlopen(req,timeout=10)) as res: return res.status,res.read()
     except urllib.error.HTTPError as e: return e.code,e.read()
 def wait_for(fn):
     deadline=time.monotonic()+60
@@ -63,7 +63,13 @@ try:
     assert failed.returncode != 0
     docker("run","-d","--name",panel,"--init","--cap-drop","ALL","--security-opt","no-new-privileges","--no-healthcheck","-p","127.0.0.1::27017/tcp","-e","PANEL_PASSWORD="+password,"--read-only","-v",control_volume+":/control:ro","--entrypoint","python3",image,"/opt/shared-wastelands/panel.py")
     url="http://"+docker("port",panel,"27017/tcp")
-    wait_for(lambda: request("/",authenticated=False)[0]==401)
+    wait_for(lambda: request("/api/status",authenticated=False)[0]==401)
+    code,html=request("/",authenticated=False)
+    assert code==200 and b"Welcome back." in html and b'id="login"' in html
+    assert request("/api/login",{"username":"admin","password":"wrong"})[0]==401
+    assert request("/api/login",{"username":"admin","password":password},origin=False)[0]==403
+    assert request("/api/login",{"username":"admin","password":password})[0]==200
+    assert len(list(jar))==1 and "HttpOnly" in list(jar)[0]._rest and list(jar)[0]._rest.get("SameSite")=="Strict"
     assert request("/api/rules",authenticated=False)[0]==401
     code,html=request("/")
     assert code==200 and b"Shared Wastelands" in html
@@ -124,6 +130,9 @@ try:
     assert docker("inspect","-f","{{.State.ExitCode}}",game)=="0"
     assert "The world has stopped." in docker("logs",game)
     assert request("/api/status")[0]==503
+    assert request("/api/logout",{})[0]==200
+    assert request("/api/status")[0]==401
+    print("Login form, cookie session and logout: PASS")
     print("Restricted supervisor: restart, stop, offline backup, restore, start and unavailable status: PASS")
 finally:
     for container in [panel,game,recovered]:
