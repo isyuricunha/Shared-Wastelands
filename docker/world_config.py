@@ -81,6 +81,26 @@ class RulesEditor:
         old, rows = self.snapshot()
         return dict(world=self.name, revision=self.revision(old), rules=rows)
 
+    def read_password(self, key):
+        keys = ("world password", "admin password", "owner password")
+        if not isinstance(key, str) or key not in keys:
+            raise ValueError("Invalid password type")
+        target = self.world / "rules.txt"
+        if target.is_symlink() or not target.is_file():
+            raise ValueError("World rules unavailable")
+        old = target.read_bytes()
+        # Use the same parser as the original game; no plaintext in argv or logs.
+        proc = subprocess.run(
+            ["/opt/shared-wastelands/rules-config", str(target),
+             "--read-password-" + str(keys.index(key))],
+            capture_output=True, timeout=5, check=True)
+        if target.read_bytes() != old:
+            raise ValueError("Rules changed; reload before saving")
+        if proc.stdout[:1] not in (b"0", b"1"):
+            raise ValueError("World rules unavailable")
+        return {"present": proc.stdout[:1] == b"1",
+                "value": proc.stdout[1:].decode("utf-8", errors="strict")}
+
     def update(self, revision, changes):
         old, rows = self.snapshot()
         if revision != self.revision(old):

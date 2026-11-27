@@ -39,8 +39,18 @@ const nav = [
  </section>
  <section id="rules-view" class="view" hidden aria-labelledby="rules-heading"><header class="page-heading"><div><p class="eyebrow">Configuration</p><h1 id="rules-heading">World rules</h1><p class="muted">Edit gameplay settings. Compose overrides are reapplied on restart.</p></div><button class="yu-btn yu-btn-outline" id="reload" type="button">Reload rules</button></header>
  <div class="surface"><div class="section-head"><div><h2>Gameplay settings</h2><p>Only edited values are saved. Existing settings stay unchanged.</p></div></div><label for="filter">Find a setting</label><input id="filter" class="yu-input" type="search" placeholder="Search rules…" autocomplete="off"/><p id="filter-count" class="muted" role="status"></p><form id="rules"><p class="muted">Stored rules, server defaults and host-supplied settings are distinguished below. Values may differ from live game settings until the server reloads.</p><div id="fields" class="rule-list"></div><div class="form-footer"><span id="dirty" class="muted">No unsaved changes</span><button class="yu-btn yu-btn-outline" id="discard" type="button" disabled>Discard edits</button><button class="yu-btn yu-btn-primary" id="save" type="submit" disabled>Save changes</button></div></form><p id="status" role="status"></p></div></section>
- <section id="access" class="view" hidden aria-labelledby="access-heading"><header class="page-heading"><div><p class="eyebrow">Security</p><h1 id="access-heading">Access</h1><p class="muted">Manage credentials used by the game.</p></div></header><div class="surface"><div class="section-head"><div><h2>World passwords</h2><p>Passwords are never displayed. Leave a field empty to keep its current value.</p></div></div><form id="passwords"><label>World password<input class="yu-input" type="password" name="world password" autocomplete="new-password"/></label><label>Administrator password<input class="yu-input" type="password" name="admin password" autocomplete="new-password"/></label><label>Owner password<input class="yu-input" type="password" name="owner password" autocomplete="new-password"/></label><p class="muted">To clear a password, set an explicit empty value in Compose.</p><button class="yu-btn yu-btn-primary" type="submit">Update passwords</button></form><p id="password-status" role="status"></p></div></section>
- <section id="backups" class="view" hidden aria-labelledby="backup-heading"><header class="page-heading"><div><p class="eyebrow">Data protection</p><h1 id="backup-heading">Backups</h1><p class="muted">Preserve your world before updates or changes.</p></div></header><div class="surface"><div class="section-head"><div><h2>Create a world backup</h2><p>Stop the server cleanly first. Backups include sensitive world data; store a separate copy securely.</p></div></div><p id="backup-state" class="muted">Checking availability…</p><button class="yu-btn yu-btn-primary" data-action="backup" disabled>Create backup</button><p id="backup-result" role="status"></p><hr/><h2>Latest backup</h2><p id="latest-backup" class="mono muted">No backup recorded in this session.</p><p class="muted">Restore to a new world using the offline helper. This panel cannot overwrite an existing world.</p></div></section>
+ <section id="access" class="view" hidden aria-labelledby="access-heading">
+<header class="page-heading"><div><p class="eyebrow">Security</p><h1 id="access-heading">Access</h1><p class="muted">Manage credentials used by the game.</p></div></header>
+<div class="surface"><h2>World passwords</h2><p>View current passwords or set new ones. Leave new password fields empty to keep existing values.</p><p class="muted">These passwords are separate from the web panel login. Share the world password with players; restrict administrator and owner passwords to trusted people.</p>
+<form id="passwords">
+{[
+ {key:'world password',label:'World password',desc:'Required when ordinary players join. If unset, players can join without a world password, subject to other access rules.'},
+ {key:'admin password',label:'Administrator password',desc:'Use /login in the game chat. Only players already listed in admins.txt can become administrators with this password. Administrators can change world rules; they cannot choose other administrators.'},
+ {key:'owner password',label:'Owner password',desc:'Use /login in the game chat or authenticate when joining. Grants the highest in-game authority, including adding or removing administrators. The owner bypasses world password and access/ban checks. Keep this password private.'}
+].map((item,i)=><section class="password-card"><h3>{item.label}</h3><p class="muted">{item.desc}</p><div class="password-current"><label for={'current-password-'+i}>Current password</label><div class="password-line"><input id={'current-password-'+i} type="password" readonly autocomplete="off" class="yu-input" placeholder="Hidden" data-current={item.key}/><button type="button" class="yu-btn yu-btn-outline" data-reveal={item.key} aria-controls={'current-password-'+i} aria-pressed="false">Reveal</button></div><small data-password-info={item.key} role="status"></small></div><label for={'new-password-'+i}>New password</label><input id={'new-password-'+i} class="yu-input" type="password" name={item.key} autocomplete="new-password" maxlength="128"/></section>)}
+<p class="muted">Changing administrator or owner passwords ends existing logins for that role. Explicit Compose overrides apply again on game startup.</p>
+<p class="muted">To clear a password, set an explicit empty value in Compose.</p><button class="yu-btn yu-btn-primary" type="submit">Update passwords</button></form><p id="password-status" role="status"></p><p><a href="#docs-access">Read the access and security guide</a></p></div></section>
+<section id="backups" class="view" hidden aria-labelledby="backup-heading"><header class="page-heading"><div><p class="eyebrow">Data protection</p><h1 id="backup-heading">Backups</h1><p class="muted">Preserve your world before updates or changes.</p></div></header><div class="surface"><div class="section-head"><div><h2>Create a world backup</h2><p>Stop the server cleanly first. Backups include sensitive world data; store a separate copy securely.</p></div></div><p id="backup-state" class="muted">Checking availability…</p><button class="yu-btn yu-btn-primary" data-action="backup" disabled>Create backup</button><p id="backup-result" role="status"></p><hr/><h2>Latest backup</h2><p id="latest-backup" class="mono muted">No backup recorded in this session.</p><p class="muted">Restore to a new world using the offline helper. This panel cannot overwrite an existing world.</p></div></section>
  <section id="activity" class="view" hidden aria-labelledby="activity-heading"><header class="page-heading"><div><p class="eyebrow">Diagnostics</p><h1 id="activity-heading">Activity</h1><p class="muted">Recent sanitized supervisor events, not raw game logs.</p></div></header><section class="surface"><h2>Event history</h2><div id="events" class="events" aria-live="off">Waiting for server…</div></section></section>
  <Mods/>
  <Documentation/>
@@ -93,7 +103,7 @@ let snapshot:Rule[]=[];
 const pending=new Map<string,string>();
 let busy=false;
 let loading=false;
-function passwordDirty(){return [...passwordsForm.querySelectorAll<HTMLInputElement>('input')].some(i=>i.value.length>0);}
+function passwordDirty(){return [...passwordsForm.querySelectorAll<HTMLInputElement>('input[name]')].some(i=>i.value.length>0);}
 initLocale(()=>{
  if(pending.size||passwordDirty()||busy||loading||document.getElementById('mods-view')?.dataset.dirty==='true'){
   document.getElementById('language-status')!.textContent=t('Save or discard rule edits before continuing.');
@@ -229,13 +239,44 @@ rulesForm.addEventListener('submit',e=>{
  if(!pending.size){status.textContent=t('No changes to save.');return;}
  void update(Object.fromEntries(pending),status);
 });
+const revealed = new Set<string>();
+const revealRequests = new Map<string,number>();
+function hidePassword(key:string){
+ const input=[...passwordsForm.querySelectorAll<HTMLInputElement>('[data-current]')].find(el=>el.dataset.current===key)!;
+ const button=[...passwordsForm.querySelectorAll<HTMLButtonElement>('[data-reveal]')].find(el=>el.dataset.reveal===key)!;
+ const info=[...passwordsForm.querySelectorAll<HTMLElement>('[data-password-info]')].find(el=>el.dataset.passwordInfo===key)!;
+ revealRequests.set(key,(revealRequests.get(key)||0)+1);
+ revealed.delete(key);button.dataset.loading='false';input.value='';input.type='password';button.textContent=t('Reveal');button.setAttribute('aria-pressed','false');info.textContent='';
+}
+function hidePasswords(){for(const el of passwordsForm.querySelectorAll<HTMLButtonElement>('[data-reveal]'))hidePassword(el.dataset.reveal!);}
+for(const button of passwordsForm.querySelectorAll<HTMLButtonElement>('[data-reveal]')){
+ const key=button.dataset.reveal!;
+ button.addEventListener('click',async()=>{
+  if(revealed.has(key)||button.dataset.loading==='true'){hidePassword(key);button.dataset.loading='false';return;}
+  const generation=(revealRequests.get(key)||0)+1;revealRequests.set(key,generation);
+  button.dataset.loading='true';button.textContent=t('Loading…');
+  const input=[...passwordsForm.querySelectorAll<HTMLInputElement>('[data-current]')].find(el=>el.dataset.current===key)!;
+  const info=[...passwordsForm.querySelectorAll<HTMLElement>('[data-password-info]')].find(el=>el.dataset.passwordInfo===key)!;
+  try{
+   const res=await api('/api/password/reveal',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},cache:'no-store',body:JSON.stringify({key})});
+   const data=await res.json();
+   if(revealRequests.get(key)!==generation||document.getElementById('access')!.hidden)return;
+   if(!res.ok)throw Error(data.error||'Could not read password');
+   input.type='text';input.value=data.value;revealed.add(key);button.textContent=t('Hide');button.setAttribute('aria-pressed','true');
+   info.textContent=!data.present?t('No plaintext value recorded; an older stored password may still apply.'):data.value?'':t(key==='world password'?'Empty in rules.txt; an existing world lock may persist until restart.':'Empty in rules.txt; this login role has no stored password.');
+  }catch(e){if(revealRequests.get(key)===generation){button.textContent=t('Reveal');info.textContent=errorText(e,'Could not read password');}}
+  finally{if(revealRequests.get(key)===generation)button.dataset.loading='false';}
+ });
+}
+window.addEventListener('hashchange',()=>{if(location.hash!=='#access'){hidePasswords();for(const el of passwordsForm.querySelectorAll<HTMLButtonElement>('[data-reveal]'))el.dataset.loading='false';}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidePasswords();for(const el of passwordsForm.querySelectorAll<HTMLButtonElement>('[data-reveal]'))el.dataset.loading='false';}});
 passwordsForm.addEventListener('submit',async e=>{
  e.preventDefault();const target=document.getElementById('password-status')!;
  if(pending.size){target.textContent=t('Save or discard rule edits before continuing.');return;}
  const changes:Record<string,string>={};
  for(const [k,v] of new FormData(passwordsForm))if(String(v).trim())changes[k]=String(v);
  if(!Object.keys(changes).length){target.textContent=t('No changes to save.');return;}
- if(await update(changes,target))passwordsForm.reset();
+ if(await update(changes,target)){passwordsForm.reset();hidePasswords();}
 });
 load().catch(e=>status.textContent=errorText(e,'Could not load rules'));
 const controlResult=document.getElementById('control-result')!;

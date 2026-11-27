@@ -14,7 +14,19 @@
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
-    if (std::string(argv[2]) == "--read") {
+    const std::string mode = argv[2];
+    if (mode == "--read-password-0" || mode == "--read-password-1" || mode == "--read-password-2") {
+        std::ifstream file(argv[1], std::ios::binary);
+        if (!file) return 3;
+        std::string old((std::istreambuf_iterator<char>(file)), {});
+        if (file.bad()) return 3;
+        const rulesfile::Parsed cfg = rulesfile::Parse(old, worldopt::ValueOk);
+        const int index = mode.back() - '0';
+        std::cout << (cfg.pwThere[index] ? "1" : "0");
+        if (cfg.pwThere[index]) std::cout << cfg.pw[index];
+        return std::cout.good() ? 0 : 3;
+    }
+    if (mode == "--read") {
         std::ifstream file(argv[1], std::ios::binary);
         if (!file) return 3;
         std::string old((std::istreambuf_iterator<char>(file)), {});

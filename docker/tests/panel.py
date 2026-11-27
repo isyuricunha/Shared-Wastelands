@@ -79,6 +79,22 @@ try:
     assert request("/../docker/panel.py")[0]==404
     code,body=request("/api/rules");assert code==200
     assert world_password.encode() not in body
+    endpoint="/api/password/reveal"
+    def reveal(key,**kwargs):
+        return request(endpoint,{"key":key},**kwargs)
+    assert reveal("world password",authenticated=False)[0]==401
+    assert reveal("world password",origin=False)[0]==403
+    assert reveal("invalid")[0]==400
+    assert request(endpoint)[0]==404
+    assert json.loads(reveal("world password")[1])=={"present":True,"value":world_password}
+    for key in ("admin password","owner password"):
+        code,raw=reveal(key);assert code==200 and json.loads(raw)["value"]==""
+    req=urllib.request.Request(url+endpoint,data=json.dumps({"key":"world password"}).encode(),headers={"Content-Type":"application/json","X-SW-Panel":"1","Origin":url})
+    with opener.open(req,timeout=10) as response:
+        assert response.headers["Cache-Control"]=="no-store"
+        assert json.load(response)["value"]==world_password
+    assert world_password.encode() not in request("/api/status")[1]
+    print("Password reveal: authenticated, same-origin, allowlisted, non-cacheable, separate from general APIs: PASS")
     rules=json.loads(body);assert len(rules["rules"])==27
     lookup={row["key"]:row for row in rules["rules"]}
     assert lookup["gp.gdm"]["source"]=="file" and lookup["gp.gdm"]["effective"]=="1.5"
@@ -106,6 +122,13 @@ try:
     code,body=request("/api/rules");assert code==200
     assert next(x["value"] for x in json.loads(body)["rules"] if x["key"]=="gp.gdm")=="2"
     assert world_password.encode() not in body
+    updated=json.loads(body)
+    role_values={k:secrets.token_urlsafe(20) for k in ("admin password","owner password")}
+    assert change(role_values,revision=updated["revision"])==200
+    for key,value in role_values.items():
+        assert json.loads(reveal(key)[1])=={"present":True,"value":value}
+        assert value.encode() not in request("/api/rules")[1]
+    code,body=request("/api/rules");assert code==200
     updated=json.loads(body)
     assert change({"gp.bl":"off","gt.attacks":"Rare","profilecap":"5"},revision=updated["revision"])==200
     code,body=request("/api/rules");assert code==200
@@ -183,6 +206,7 @@ try:
     assert request("/api/status")[0]==503
     assert request("/api/logout",{})[0]==200
     assert request("/api/status")[0]==401
+    assert reveal("world password")[0]==401
     print("Login form, cookie session and logout: PASS")
     print("Restricted supervisor: restart, stop, offline backup, restore, start and unavailable status: PASS")
 finally:

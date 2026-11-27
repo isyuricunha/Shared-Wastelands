@@ -131,6 +131,8 @@ def dispatch(data):
         result=mods.update(data.get("revision"),data.get("changes"))
         event("world_mods_updated")
         return result
+    if action == "password_read":
+        return editor.read_password(data.get("changes"))
     if action == "rules_read":
         return editor.read()
     if action == "rules_write" and state in ("ready", "stopped"):

@@ -131,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
             self.response(404,{"error":"Not found"});return
         self.send(200,target.read_bytes(),mimetypes.guess_type(target)[0] or "application/octet-stream")
     def do_POST(self):
-        if self.path not in ("/api/login","/api/logout","/api/rules","/api/control","/api/mods"):
+        if self.path not in ("/api/login","/api/logout","/api/rules","/api/control","/api/mods","/api/password/reveal"):
             self.response(404,{"error":"Not found"});return
         host=self.headers.get("Host","")
         if self.headers.get("Origin") not in ("http://"+host,"https://"+host) or self.headers.get("X-SW-Panel")!="1" or self.headers.get_content_type()!="application/json":
@@ -171,6 +171,13 @@ class Handler(BaseHTTPRequestHandler):
                 with session_lock:
                     sessions.pop(self.token(),None)
                 self.send(200,b'{"ok":true}',extra={"Set-Cookie":cookie_header("",0)})
+                return
+            if self.path == "/api/password/reveal":
+                # POST + authenticated session + existing same-origin checks.
+                # Read one explicitly requested credential; never include it in rules/status.
+                try:self.response(200,control("password_read",changes=data.get("key")))
+                except ValueError as e:self.response(400,{"error":str(e)})
+                except OSError:self.response(503,{"error":"Supervisor unavailable"})
                 return
             if self.path == "/api/mods":
                 if data.get("confirm") is not True:

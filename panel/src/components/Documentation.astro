@@ -41,7 +41,7 @@ const sections = [
     "id": "access",
     "title": "Access and security",
     "paragraphs": [
-      "The panel login is separate from the world, administrator and owner passwords used by the game. Use the Access page to update game passwords. Existing passwords are never displayed. Empty inputs preserve the current values.",
+      "The panel login is separate from game passwords. In Access, reveal each stored password on demand or set a new one. Blank new password fields preserve existing values. The world password controls ordinary joins; administrator login also requires admins.txt membership; the owner alone appoints administrators. Use /login in the game chat. Keep elevated credentials private.",
       "Use a trusted private network or HTTPS. Set PANEL_SECURE_COOKIE to 1 for HTTPS and never enable weak-password testing on an exposed service. The panel has no Docker socket, host shell or direct world data access."
     ]
   },
