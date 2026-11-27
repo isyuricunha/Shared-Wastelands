@@ -55,7 +55,7 @@ The container runs as UID/GID 10001, without root privileges. Set ownership for 
 - Container lifecycle and ENet transport: `bash docker/tests/smoke.sh shared-wastelands:local`.
 - GitHub Actions runs native-core checks on AMD64 and ARM64 and tests the AMD64 container before semantic-release and registry pushes.
 - Downstream releases use `docker-vX.Y.Z` tags, separate from upstream game/mod releases. Image tags: `docker-X.Y.Z` and upstream compatibility alias `0.4.5`. The alias may move between packaging releases; pin a docker-X.Y.Z tag or digest for reproducibility.
-- GHCR uses GITHUB_TOKEN by default; if registry access is denied, grant the fork package write access or set a classic token with write:packages as GHCR_TOKEN. Docker Hub requires DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets. A missing Docker Hub credential skips its publish step and reports a warning.
+- GHCR uses the built-in GITHUB_TOKEN with packages: write; no additional GitHub token secret is required. If access is denied, check the package permissions. Docker Hub requires DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets. A missing Docker Hub credential skips its publish step and reports a warning.
 - Do not deploy an untested architecture or automatically replace the live server.
 
 See [Docker runtime documentation](docker/README.md) and [native port audit](docker/NATIVE-PORT.md).

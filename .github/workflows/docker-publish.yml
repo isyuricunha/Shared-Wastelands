@@ -70,7 +70,7 @@ jobs:
       - name: Publish GHCR
         if: steps.version.outputs.version != ''
         env:
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_USER: ${{ github.repository_owner }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
