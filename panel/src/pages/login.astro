@@ -2,7 +2,7 @@
 import '../yutheme.css';
 ---
 <!doctype html>
-<html lang="en" data-theme="yu-amoled">
+<html lang="en" data-theme="yu-dark">
 <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><title>Sign in · Shared Wastelands</title></head>
 <body>
 <div id="starfield" aria-hidden="true"></div>
@@ -12,11 +12,11 @@ import '../yutheme.css';
  <p class="eyebrow">SHARED WASTELANDS</p>
  <h1 id="heading">Welcome back.</h1>
  <p class="description">Sign in to manage your dedicated server.</p>
- <form id="login">
+ <form id="login" aria-describedby="message">
   <label for="username">Username</label>
   <input id="username" name="username" autocomplete="username" required maxlength="128" placeholder="admin"/>
   <label for="password">Password</label>
-  <div class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="512" placeholder="Enter your password"/><button type="button" id="reveal" aria-label="Show password" aria-pressed="false">Show</button></div>
+  <div class="password-field"><input id="password" name="password" aria-describedby="message" type="password" autocomplete="current-password" required maxlength="512" placeholder="Enter your password"/><button type="button" id="reveal" aria-label="Show password" aria-pressed="false">Show</button></div>
   <button class="primary" type="submit" id="submit">Sign in <span aria-hidden="true">→</span></button>
   <p id="message" role="alert" aria-live="polite"></p>
  </form>
@@ -27,7 +27,7 @@ import '../yutheme.css';
 <script>
 import { mountStarfieldDepth } from '../starfield-depth';
 const layer=document.getElementById('starfield')!;
-mountStarfieldDepth(layer);
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches) mountStarfieldDepth(layer);
 const form=document.getElementById('login') as HTMLFormElement;
 const password=document.getElementById('password') as HTMLInputElement;
 const reveal=document.getElementById('reveal') as HTMLButtonElement;
@@ -38,13 +38,13 @@ reveal.addEventListener('click',()=>{
  reveal.textContent=visible?'Hide':'Show';reveal.setAttribute('aria-pressed',String(visible));reveal.setAttribute('aria-label',visible?'Hide password':'Show password');
 });
 form.addEventListener('submit',async(e)=>{
- e.preventDefault();if(submit.disabled)return;submit.disabled=true;message.textContent='';submit.textContent='Signing in…';
+ e.preventDefault();if(submit.disabled)return;submit.disabled=true;message.textContent='';password.removeAttribute('aria-invalid');submit.textContent='Signing in…';
  try{
   const values=new FormData(form);
   const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({username:values.get('username'),password:values.get('password')})});
   if(!res.ok){const data=await res.json();throw new Error(data.error||'Sign in failed');}
   window.location.replace('/');
- }catch(e){message.textContent=e instanceof Error?e.message:'Unable to connect. Try again.';password.focus();}
+ }catch(e){message.textContent=e instanceof Error?e.message:'Unable to connect. Try again.';password.setAttribute('aria-invalid','true');password.focus();}
  finally{submit.disabled=false;submit.textContent='Sign in →';}
 });
 </script>
@@ -52,8 +52,8 @@ form.addEventListener('submit',async(e)=>{
 #starfield{position:fixed;inset:0;pointer-events:none;z-index:0}
 *{box-sizing:border-box}
 body{margin:0;background:var(--yu-bg-canvas);color:var(--text-primary);font-family:var(--font-sans)}
-main{min-height:100dvh;display:grid;place-content:center;position:relative;z-index:1;padding:24px;gap:20px}
-.login-card{width:min(100%,400px);background:var(--yu-bg-panel);border:1px solid var(--border-subtle);border-radius:var(--radius-panel);padding:clamp(24px,5vw,36px);box-shadow:var(--shadow-floating)}
+main{width:100%;min-height:100dvh;display:grid;place-items:center;align-content:center;grid-template-columns:minmax(0,1fr);position:relative;z-index:1;padding:24px;gap:20px}
+.login-card{width:min(100%,420px);background:var(--yu-bg-panel);border:1px solid var(--border-default);border-radius:var(--radius-panel);padding:clamp(24px,5vw,36px);box-shadow:var(--yu-highlight)}
 .mark{display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--border-subtle);border-radius:var(--radius-lg);background:var(--yu-bg-surface-raised);color:var(--action-primary);margin-bottom:26px}
 .eyebrow{font-size:11px;letter-spacing:.13em;color:var(--text-secondary);font-weight:600;margin:0 0 8px}
 h1{font-size:30px;letter-spacing:-.04em;margin:0 0 8px;line-height:1.2}
@@ -61,11 +61,11 @@ h1{font-size:30px;letter-spacing:-.04em;margin:0 0 8px;line-height:1.2}
 form{display:grid;gap:10px}
 label{font-size:13px;font-weight:600;margin-top:4px}
 input,button{font:inherit}
-input{width:100%;min-width:0;background:var(--yu-bg-input);border:1px solid var(--border-default);color:var(--text-primary);border-radius:var(--radius-md);padding:12px 14px;font-size:15px;min-height:46px}
+input{width:100%;min-width:0;background:var(--yu-bg-input);border:1px solid var(--border-default);color:var(--text-primary);border-radius:var(--radius-lg);padding:12px 14px;font-size:15px;min-height:46px}
 .password-field{position:relative}
 .password-field input{padding-right:66px}
-#reveal{position:absolute;right:6px;top:5px;bottom:5px;border:0;background:transparent;color:var(--text-secondary);cursor:pointer;padding:0 10px;font-size:12px}
-.primary{display:flex;justify-content:space-between;align-items:center;border:0;border-radius:var(--radius-md);min-height:46px;padding:12px 14px;margin-top:12px;background:var(--action-primary);color:var(--on-action);font-weight:600;cursor:pointer}
+#reveal{position:absolute;right:6px;top:1px;bottom:1px;border:0;background:transparent;color:var(--text-secondary);cursor:pointer;padding:0 10px;font-size:13px;min-width:48px}
+.primary{display:flex;justify-content:space-between;align-items:center;border:0;border-radius:var(--radius-lg);min-height:46px;padding:12px 14px;margin-top:12px;background:var(--action-primary);color:var(--on-action);font-weight:600;cursor:pointer}
 .primary:disabled{opacity:.6;cursor:wait}
 input:focus-visible,button:focus-visible{outline:2px solid var(--action-primary);outline-offset:3px}
 #message{margin:0;color:var(--danger);font-size:13px;line-height:1.5;min-height:0}
