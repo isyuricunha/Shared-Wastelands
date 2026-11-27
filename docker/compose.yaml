@@ -12,7 +12,7 @@ services:
     ports:
       - "${BIND_IP:-127.0.0.1}:${HOST_PORT:-27016}:27016/udp"
     volumes:
-      - "${DATA_DIR:-./data}:/data"
+      - "${DATA_DIR:-kenshi-data}:/data"
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
@@ -26,3 +26,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  kenshi-data:

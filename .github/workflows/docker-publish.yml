@@ -1,32 +1,98 @@
-name: Publish dedicated server image
+name: Verify, release and publish dedicated server
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
-  packages: write
+concurrency:
+  group: dedicated-server-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
-  publish:
+  native-core:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash docker/tests/native.sh
+  verify:
     runs-on: ubuntu-latest
-    env:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./docker/fetch-server.sh
       - run: bash docker/tests/native.sh
-      - run: docker build -f docker/Dockerfile -t shared-wastelands:0.4.5 .
-      - run: bash docker/tests/smoke.sh shared-wastelands:0.4.5
-      - name: Publish to GHCR
+      - run: docker build -f docker/Dockerfile -t shared-wastelands:test .
+      - run: bash docker/tests/smoke.sh shared-wastelands:test
+      - run: docker compose config --quiet
+  release:
+    if: github.repository == 'isyuricunha/Shared-Wastelands' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [verify, native-core]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Semantic release
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_USER: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx --no-install semantic-release
+      - name: Resolve release tag
+        id: version
+        run: |
+          git fetch --tags origin
+          tag=$(git tag --points-at HEAD --list 'docker-v[0-9]*' | sort -V | tail -1)
+          if [ -n "$tag" ]; then
+            echo "version=${tag#docker-v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release for this commit; no images published."
+          fi
+      - name: Build and verify release image
+        id: verified_image
+        if: steps.version.outputs.version != ''
+        run: |
+          ./docker/fetch-server.sh
+          docker build -f docker/Dockerfile --build-arg PACKAGE_VERSION="${{ steps.version.outputs.version }}" -t shared-wastelands:release .
+          bash docker/tests/smoke.sh shared-wastelands:release
+      - name: Publish GHCR
+        if: steps.version.outputs.version != ''
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.repository_owner }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-          docker tag shared-wastelands:0.4.5 ghcr.io/isyuricunha/shared-wastelands:0.4.5
-          docker push ghcr.io/isyuricunha/shared-wastelands:0.4.5
-      - name: Publish to Docker Hub
-        if: env.DOCKERHUB_USERNAME != '' && env.DOCKERHUB_TOKEN != ''
+          for tag in "docker-$VERSION" 0.4.5; do
+            docker tag shared-wastelands:release "ghcr.io/isyuricunha/shared-wastelands:$tag"
+            docker push "ghcr.io/isyuricunha/shared-wastelands:$tag"
+          done
+      - name: Publish Docker Hub
+        if: always() && steps.verified_image.outcome == 'success' && steps.version.outputs.version != ''
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "::warning::Docker Hub credentials not configured; publication skipped."
+            exit 0
+          fi
+          docker image inspect shared-wastelands:release >/dev/null
           printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
-          docker tag shared-wastelands:0.4.5 "$DOCKERHUB_USERNAME/shared-wastelands:0.4.5"
-          docker push "$DOCKERHUB_USERNAME/shared-wastelands:0.4.5"
+          for tag in "docker-$VERSION" 0.4.5; do
+            docker tag shared-wastelands:release "$DOCKERHUB_USERNAME/shared-wastelands:$tag"
+            docker push "$DOCKERHUB_USERNAME/shared-wastelands:$tag"
+          done

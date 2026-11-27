@@ -1,0 +1,11 @@
+{
+  "name": "shared-wastelands-container-release",
+  "private": true,
+  "description": "Release tooling for the downstream dedicated server container",
+  "engines": {
+    "node": ">=24.10.0"
+  },
+  "devDependencies": {
+    "semantic-release": "25.0.9"
+  }
+}
