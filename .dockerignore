@@ -11,3 +11,8 @@ docker/*
 !src/coop-plugin/third_party/
 !src/coop-plugin/third_party/enet/
 !src/coop-plugin/third_party/enet/LICENSE
+
+!docker/world_config.py
+!docker/rules-config.cpp
+!src/common/
+!src/common/**

@@ -5,6 +5,7 @@ import re
 import signal
 import subprocess
 import time
+from world_config import apply_rules
 
 os.umask(0o077)
 runtime = Path("/home/sw/.runtime")
@@ -19,6 +20,7 @@ if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
     raise SystemExit("Invalid WORLD_NAME")
 world = Path("/data/worlds") / name
 world.mkdir(parents=True, exist_ok=True)
+apply_rules(world, name)
 stopping = False
 
 def stop(signum, frame):

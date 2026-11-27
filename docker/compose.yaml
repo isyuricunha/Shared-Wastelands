@@ -1,18 +1,52 @@
 services:
   kenshi:
-    image: ${SERVER_IMAGE:-ghcr.io/isyuricunha/shared-wastelands:0.4.5}
+    image: ghcr.io/isyuricunha/shared-wastelands:0.4.5
     platform: linux/amd64
     init: true
     restart: unless-stopped
     stop_grace_period: 100s
+    ports:
+      # Replace loopback with your Radmin VPN or public IP before hosting.
+      - "127.0.0.1:27016:27016/udp"
     environment:
       SERVER_PORT: "27016"
-      WORLD_NAME: ${WORLD_NAME:-default}
-      MAX_CONNECTED: ${MAX_CONNECTED:-16}
-    ports:
-      - "${BIND_IP:-127.0.0.1}:${HOST_PORT:-27016}:27016/udp"
+      WORLD_NAME: "default"
+      MAX_CONNECTED: "16"
+      # Optional upstream rules: uncomment and edit the desired settings.
+      # Unspecified settings, including existing passwords, are preserved.
+      WORLD_RULES: |
+        # world password =
+        # admin password = choose-a-strong-password
+        # owner password = choose-a-different-strong-password
+        # damage = 1
+        # chance of death = 1
+        # hunger time = 1
+        # building speed = 1
+        # research speed = 1
+        # crafting speed = 1
+        # nests and camps = 1
+        # bandits loot downed characters = on
+        # easy prospecting = off
+        # population = 1
+        # squad size = 1
+        # raid size = 1
+        # raid frequency = 1
+        # base attacks = Normal
+        # limb loss = Frequent
+        # extra recruits in bars = Auto
+        # base access = Everyone
+        # game speed control = Slowest wins
+        # menus and building = Keep running
+        # profiles per player = 3
+        # resurrection = off
+        # resurrection fee = 1000
+        # fee growth = Steep
+        # import from single player = Allowed for everyone
+        # import includes money = Yes
+        # import includes research = Yes
+        # different mods = Accepted
     volumes:
-      - "${DATA_DIR:-kenshi-data}:/data"
+      - kenshi-data:/data
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:

@@ -1,3 +1,10 @@
+FROM ubuntu:26.04 AS rules-builder
+RUN apt-get update && apt-get install -y --no-install-recommends g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY src/common/ src/common/
+COPY docker/rules-config.cpp .
+RUN g++ -std=c++17 -O2 -s -I src/common rules-config.cpp src/common/clockmath.cpp -o /rules-config
+
 FROM ubuntu:26.04
 ARG PACKAGE_VERSION=0.4.5
 ARG SERVER_SHA256=c4ca86fa9f6cb51c9a2493ddba6f3e557aa96e5b0eefa4249e0025f8d64151df
@@ -13,7 +20,8 @@ COPY docker/vendor/SharedWastelandsServer.exe /opt/shared-wastelands/
 RUN echo "$SERVER_SHA256  /opt/shared-wastelands/SharedWastelandsServer.exe" | sha256sum -c -
 COPY LICENSE /opt/shared-wastelands/LICENSE
 COPY src/coop-plugin/third_party/enet/LICENSE /opt/shared-wastelands/ENet-LICENSE
-COPY docker/entrypoint.py /opt/shared-wastelands/entrypoint.py
+COPY docker/entrypoint.py docker/world_config.py /opt/shared-wastelands/
+COPY --from=rules-builder /rules-config /opt/shared-wastelands/rules-config
 ENV WINEPREFIX=/home/sw/.wine WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= SERVER_PORT=27016 WORLD_NAME=default MAX_CONNECTED=16 PYTHONUNBUFFERED=1
 USER sw
 WORKDIR /data
