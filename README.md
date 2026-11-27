@@ -1,38 +1,127 @@
-# Shared Wastelands — dedicated server
+# Shared Wastelands | Dedicated server
 
-Unofficial container packaging for [Shared Wastelands](https://github.com/Melaus123/Shared-Wastelands), the Kenshi multiplayer mod. Run a persistent private world without installing the entire game on your server.
+**Host your own persistent Kenshi multiplayer world.**
 
-## Status
+A containerized distribution of the [Shared Wastelands](https://github.com/Melaus123/Shared-Wastelands) community mod, with a lightweight optional administration panel, graceful shutdown, persistent saves and automated releases. No Kenshi game installation is required on the server.
 
-| Platform | Runtime | Status |
-| --- | --- | --- |
-| Linux AMD64 | Wine, upstream server 0.4.5 | Runtime and persistence tested |
-| Linux ARM64 | Native port planned | Not supported yet |
+[Quick start](#quick-start) · [Connect](#connect-to-the-world) · [Configuration](#configuration) · [Web panel](#optional-administration-panel) · [Mods](#manage-your-mods) · [Backups](#backup-and-restore) · [Benchmarks](#reproducible-benchmarks)
 
-The server uses the original x64 Windows executable. ARM64 images will only be advertised after real runtime, save and network tests pass. An AMD64 image is not a native ARM64 image.
+[GitHub Releases](https://github.com/isyuricunha/Shared-Wastelands/releases) · [GHCR](https://github.com/isyuricunha/Shared-Wastelands/pkgs/container/shared-wastelands) · [Docker Hub](https://hub.docker.com/r/isyuricunha/shared-wastelands) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3812821104)
+
+## What you need
+
+| Requirement | Supported |
+| --- | --- |
+| Host | Linux AMD64/x86-64, including tested non-AVX2 Ivy Bridge-class CPUs |
+| Container runtime | Docker Engine and Docker Compose v2 |
+| Game server | Original Shared Wastelands 0.4.5, running through Wine |
+| Client | Kenshi with the matching Shared Wastelands mod and compatible game version |
+| Network | Reachable UDP port 27016; optional panel TCP 27017 |
+| ARM64 | Not supported for the full runtime; native core tests do not establish compatibility |
+
+The original Windows x64 executable is packaged without proprietary Kenshi game files. The server coordinates a distributed client simulation; it is not a replacement for the game client.
 
 ## Quick start
 
-Install Docker Engine and Docker Compose v2 or newer, then clone this fork:
+### 1. Copy the Compose file
 
-```sh
-git clone https://github.com/isyuricunha/Shared-Wastelands.git
-cd Shared-Wastelands
-# Edit compose.yaml: use your Radmin VPN or public IP.
-docker compose up -d
-docker compose logs -f
+Create an empty directory, save the following as `compose.yaml`, and edit the bind address on the game port to your reachable VPN or authorized public interface. The default loopback address permits local testing only. No repository clone, build or separate `.env` file is required.
+
+This example pins the verified published packaging release `docker-0.5.0` (upstream mod 0.4.5). Newer features described on the development branch, including the Mods workspace, may require the next published release; check [Releases](https://github.com/isyuricunha/Shared-Wastelands/releases) before upgrading.
+
+```yaml
+services:
+  kenshi:
+    image: &server-image ghcr.io/isyuricunha/shared-wastelands:docker-0.5.0
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 100s
+    ports:
+      - "127.0.0.1:27016:27016/udp" # Change host IP for multiplayer.
+    environment:
+      SERVER_PORT: "27016"
+      WORLD_NAME: &world-name "default"
+      MAX_CONNECTED: "16"
+      PANEL_CONTROL: "1"
+      WORLD_RULES: |
+        # world password =
+        # damage = 1
+        # different mods = Accepted
+    volumes:
+      - kenshi-data:/data
+      - kenshi-control:/control
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  panel:
+    image: *server-image
+    platform: linux/amd64
+    profiles: ["panel"]
+    init: true
+    read_only: true
+    restart: unless-stopped
+    entrypoint: ["python3", "/opt/shared-wastelands/panel.py"]
+    healthcheck:
+      disable: true
+    environment:
+      WORLD_NAME: *world-name
+      PANEL_PASSWORD: "change-me-before-use"
+      PANEL_ALLOW_WEAK_PASSWORD: "0"
+      PANEL_SECURE_COOKIE: "0"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "127.0.0.1:27017:27017/tcp" # Keep private; use VPN or HTTPS.
+    volumes:
+      - kenshi-control:/control:ro
+    depends_on:
+      kenshi:
+        condition: service_started
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
+
+volumes:
+  kenshi-data:
+  kenshi-control:
 ```
 
-Default image: `ghcr.io/isyuricunha/shared-wastelands:0.4.5`. The image is also published to Docker Hub as `isyuricunha/shared-wastelands:0.4.5`. Choose a versioned packaging tag from [Releases](https://github.com/isyuricunha/Shared-Wastelands/releases) to pin a release. Features described on the development branch may not yet be available in the current published image. Connect from Kenshi using the matching mod version and your server address, port 27016 UDP. The default bind is loopback for safety; for deployment edit the host IP under ports. Router port mapping is disabled. Use a private VPN or set a strong world password before public exposure.
+Alternatively use Docker Hub: replace the image reference with `docker.io/isyuricunha/shared-wastelands:docker-0.5.0`. The complete, configurable development template is [compose.yaml](compose.yaml).
 
-## Local build
+### 2. Start the world
 
 ```sh
-./docker/fetch-server.sh
-docker build -f docker/Dockerfile -t shared-wastelands:local .
-# Set image: shared-wastelands:local in compose.yaml
+docker compose config --quiet
 docker compose up -d
+docker compose ps
+docker compose logs --tail=100 -f kenshi
 ```
+
+The game runs in the background and the world is stored in the named volume. Ctrl+C exits the log viewer without stopping the server. To stop the game gracefully, use `docker compose stop`.
+
+### 3. Enable the optional panel
+
+Change the panel password placeholder to a unique password of at least 12 characters. Set the panel bind to a private VPN address if remote administration is necessary. Run:
+
+```sh
+docker compose --profile panel up -d
+```
+
+Open `http://127.0.0.1:27017` from the host (or the chosen private address), and sign in as `admin` with the password you configured. The default placeholder is intentionally rejected. Do not expose the panel over public plain HTTP.
+
+## Connect to the world
+
+1. Install the [Shared Wastelands Steam Workshop mod](https://steamcommunity.com/sharedfiles/filedetails/?id=3812821104) matching the server's upstream version.
+2. Launch Kenshi with that mod active.
+3. Open the mod's multiplayer interface and join the server using its reachable IP address and UDP port 27016 (or the mapped host port).
+4. Supply the world password if set. To configure the world's mod list, use the in-game administrator workflow in [Manage your mods](#manage-your-mods).
+
+Check that your firewall/VPN permits UDP traffic. A healthy ENet transport check verifies network protocol reachability locally, not full game-client admission. The web panel's TCP port is separate.
 
 ## Configuration
 
@@ -46,7 +135,7 @@ Everything is configured directly in `compose.yaml`. No .env file is required.
 | MAX_CONNECTED | 16 | Maximum connected players (1–256) |
 | WORLD_RULES | Comments only | Optional gameplay rules and world/admin/owner passwords |
 | volumes | kenshi-data:/data | Persistent named volume or an absolute host path |
-| image | GHCR 0.4.5 | Compatible image reference |
+| image | GHCR packaging tag | Versioned image reference (recommended) |
 
 Uncomment the desired entries under WORLD_RULES. The upstream rule parser validates them before startup. Explicit entries are applied at each game server start; unspecified rules are preserved, including passwords. Invalid entries stop startup without changing the existing file. Empty explicit password values clear the corresponding password. Race-specific rules use the upstream kenshi_api.cfg. Never commit real credentials; protect your local Compose file and volume. The original server stores passwords in plaintext in rules.txt. Use a strong world password when exposing the server publicly.
 
@@ -65,9 +154,47 @@ The panel exposes only the private Unix control socket, mounted read-only. No Do
 
 Status shows lifecycle state, uptime, container memory, configured slots and recent sanitized supervisor events. `ready` means UDP is listening; Docker health independently checks an actual ENet transport handshake. Intentional panel stop leaves the supervisor alive and game health becomes unhealthy until started again. Unexpected game exit causes a container restart. A transport handshake is not full game login, authentication or gameplay.
 
-The panel can start, stop, restart, edit gameplay rules and passwords, and request a backup after a clean stop. No raw player list, mod installation, bans, whitelist, in-game permissions, map editor, or remote restore is exposed: those functions require a separately validated upstream administrative interface. Use the game client for supported native administration. The panel does not claim to implement these functions.
+The panel can start, stop, restart, edit gameplay rules and passwords, and request a backup after a clean stop. The development branch also adds a Mods workspace for editing the compatibility list and an in-panel documentation guide. No raw player list, actual mod installation, bans, whitelist, in-game permissions, map editor, or remote restore is exposed: those functions require a separately validated upstream administrative interface. Use the game client for supported native administration. The panel does not claim to implement these functions.
 
 The panel supports English and Brazilian Portuguese, including rule labels and messages. Its typed rule editor distinguishes saved values, upstream defaults and host-inherited settings. Missing rules are not written simply by viewing the page. Suggested host values are not live game measurements.
+
+## Manage your mods
+
+Shared Wastelands compares client-side mods against a persistent world list. **It does not install the actual mods on the server.** Each player must have the actual game files and matching client version.
+
+### Recommended: register your exact client list
+
+1. Activate your preferred mods in the Kenshi launcher.
+2. Join the dedicated world as a verified administrator or owner.
+3. Open **Game Options → Mods → Use My Mods for This World**.
+4. In Game Options, choose the **Different Mods** policy.
+
+The server records the active mods, versions, checksums and order in `mods.txt`. A missing list is not automatically populated by the first player. With no list, compatibility is not checked. A registered empty list means that the world expects zero mods/plugins.
+
+| Policy | New connections |
+| --- | --- |
+| Accepted (default) | Differences are allowed with a warning. |
+| Rejected | Incompatible clients are refused, with upstream exceptions for authenticated administrators/owner and unreadable-file-only differences. |
+
+Changing the list or policy never kicks already connected clients. The upstream server reads a changed list at the next greeting. Use the same mod version and files on every client for reliable multiplayer.
+
+### Edit the list in the web panel (development branch)
+
+Open **Mods** to see the registered list and individual versions/checksums. Export the existing list, then stop the game cleanly and make a backup before changing it. Import a genuine `mods.txt`, or add, remove and reorder records; confirm **Save mod list**, then start the game again. Compatibility policy remains in World rules, linked from Mods.
+
+Imports modify a draft, not the game files. The panel accepts the upstream format (up to 1024 active mods and 1024 plugin DLLs, each row at most 512 UTF-8 bytes). Active mods are kept in load order; plugin filenames are lowercase and sorted. The web panel does not compute fingerprints from arbitrary downloads, invent checksums or install Workshop items. Its editing validation is intentionally stricter than the upstream text parser; malformed existing files require offline review.
+
+```text
+# Illustrative format only — do not copy fictional checksums as a real mod list.
+known=1
+hash=
+a=Example.mod|1|12345678
+p=example.dll|abcdef01
+```
+
+A real mod row is `name|version|crc`; a plugin row is `dll|crc`. The upstream CRC32 includes the file size before the file contents, so a generic CRC32 of the file alone is not equivalent. The whole-list fingerprint is informational, not used for exact comparisons. Do not replace these records with Steam Workshop IDs. Source: [upstream mod list implementation](https://github.com/Melaus123/Shared-Wastelands/blob/main/src/common/modlist.h).
+
+The **Documentation** page explains installation, connection, configuration, mods, security, backup, recovery and troubleshooting in English and Brazilian Portuguese, with contextual links from the forms.
 
 ## Backup and restore
 
@@ -120,6 +247,20 @@ python3 docker/tests/panel.py shared-wastelands:dev --benchmark
 The test creates and removes only its own disposable containers and volumes. Reuse one development tag, check free disk before builds, and do not run global Docker cleanup on shared hosts.
 
 ## Development and releases
+
+### Build locally
+
+```sh
+git clone https://github.com/isyuricunha/Shared-Wastelands.git
+cd Shared-Wastelands
+./docker/fetch-server.sh
+docker build -f docker/Dockerfile -t shared-wastelands:local .
+# Change the image reference in compose.yaml to shared-wastelands:local.
+docker compose up -d
+```
+
+Use the full [compose.yaml](compose.yaml) for local builds. A single reusable development tag avoids accumulating large Wine images.
+
 
 - Use Conventional Commits (feat, fix, docs, refactor, test, ci).
 - Research official documentation before, during and after changes.
