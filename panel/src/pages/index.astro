@@ -1,0 +1,91 @@
+---
+import '../yutheme.css';
+---
+<!doctype html>
+<html lang="en" data-theme="yu-amoled">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="robots" content="noindex,nofollow"/><title>Shared Wastelands · Server panel</title></head>
+<body>
+<div id="starfield" aria-hidden="true"></div>
+<main>
+<header><div><small>DEDICATED SERVER</small><h1>Shared Wastelands</h1><p>World configuration</p></div><button id="motion" type="button">Disable background</button></header>
+<section class="surface"><h2>World</h2><p id="world">Loading configuration…</p><p class="muted">Network, player limit and startup overrides are managed in Compose. World rules are reloaded by the game server. Explicit Compose overrides are reapplied on restart.</p><button id="reload" type="button">Reload rules</button></section>
+<section class="surface"><h2>Gameplay rules</h2><p class="muted">Leave unchanged values alone. Only edited fields are saved. Empty inputs do not reset rules.</p><form id="rules"><div id="fields" class="fields"></div><button id="save" type="submit" disabled>Save changes</button></form><p id="status" role="status" aria-live="polite"></p></section>
+<section class="surface"><h2>World access</h2><p class="muted">Passwords are never displayed. Leave blank to keep existing values. To clear a password, edit Compose explicitly.</p><form id="passwords"><label>World password<input type="password" name="world password" autocomplete="new-password"/></label><label>Admin password<input type="password" name="admin password" autocomplete="new-password"/></label><label>Owner password<input type="password" name="owner password" autocomplete="new-password"/></label><button type="submit">Update passwords</button></form></section>
+<footer>Unofficial dedicated server panel · YuTheme AGPL-3.0 · <a href="https://github.com/isyuricunha/Shared-Wastelands">Source</a> · <a href="/license-yutheme.txt">License</a></footer>
+</main>
+<script>
+import { mountStarfieldDepth } from '../starfield-depth';
+const layer = document.getElementById('starfield')!;
+let dispose = mountStarfieldDepth(layer);
+let enabled = true;
+document.getElementById('motion')!.addEventListener('click', () => {
+ enabled = !enabled;
+ if (enabled) dispose = mountStarfieldDepth(layer); else dispose();
+ document.getElementById('motion')!.textContent = enabled ? 'Disable background' : 'Enable background';
+});
+const fields = document.getElementById('fields')!;
+const status = document.getElementById('status')!;
+const save = document.getElementById('save') as HTMLButtonElement;
+let revision = '';
+let baseline = new Map<string,string>();
+let busy = false;
+async function load() {
+ const res = await fetch('/api/rules', {cache:'no-store'});
+ if (!res.ok) throw new Error('Could not load rules');
+ const data = await res.json();
+ revision = data.revision;
+ document.getElementById('world')!.textContent = data.world;
+ fields.replaceChildren(); baseline.clear();
+ for (const rule of data.rules) {
+  const label = document.createElement('label');
+  label.textContent = rule.label;
+  const input = document.createElement('input');
+  input.name = rule.key; input.value = rule.value; input.maxLength = 128;
+  baseline.set(rule.key, rule.value);
+  const hint = document.createElement('small'); hint.textContent = rule.note;
+  label.append(input,hint); fields.append(label);
+ }
+ save.disabled = false;
+}
+async function update(changes: Record<string,string>) {
+ if (busy || !revision || !Object.keys(changes).length) return false;
+ busy=true; save.disabled=true;
+ try {
+  const response = await fetch('/api/rules',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({revision,changes})});
+  const result = await response.json();
+  if(!response.ok) throw new Error(result.error || 'Save failed');
+  await load(); status.textContent='Saved. The server will reload the rules.'; return true;
+ } catch(e) {status.textContent = e instanceof Error ? e.message : 'Save failed'; return false;}
+ finally {busy=false;save.disabled=false;}
+}
+document.getElementById('reload')!.addEventListener('click',()=>load().then(()=>status.textContent='Refreshed.').catch(e=>status.textContent=e.message));
+document.getElementById('rules')!.addEventListener('submit',e=>{
+ e.preventDefault(); const changes: Record<string,string>={};
+ for(const [k,v] of new FormData(e.target as HTMLFormElement)) if(String(v).trim() && String(v)!==baseline.get(k)) changes[k]=String(v);
+ if(!Object.keys(changes).length){status.textContent='No changes to save.';return;}
+ void update(changes);
+});
+document.getElementById('passwords')!.addEventListener('submit',async e=>{
+ e.preventDefault(); const form=e.target as HTMLFormElement;const changes:Record<string,string>={};
+ for(const [k,v] of new FormData(form)) if(String(v).trim()) changes[k]=String(v);
+ if (await update(changes)) form.reset();
+});
+load().catch(e=>status.textContent=e.message);
+</script>
+<style is:global>
+#starfield{position:fixed;inset:0;pointer-events:none;z-index:0}
+body{margin:0;background:var(--yu-bg-canvas);color:var(--text-primary);font-family:var(--font-sans)}
+main{position:relative;z-index:1;max-width:960px;margin:auto;padding:32px 18px 50px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:clamp(26px,5vw,40px);letter-spacing:-.04em;margin:6px 0}h2{font-size:19px;margin:0 0 12px}p{line-height:1.55}
+small,.muted,footer{color:var(--text-secondary)}.surface{background:var(--yu-bg-panel);border:1px solid var(--border-subtle);border-radius:var(--radius-xl);padding:20px;margin:14px 0}
+.fields,#passwords{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;align-items:start}
+label{display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600}
+label small{font-weight:400;line-height:1.4}
+input,button{font:inherit;padding:10px 12px;border-radius:var(--radius-md);border:1px solid var(--border-default)}
+input{background:var(--yu-bg-input);color:var(--text-primary);min-width:0}
+button{background:var(--action-primary);color:var(--on-action);font-weight:600;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:2px solid var(--action-primary);outline-offset:2px}
+#save{margin-top:20px}footer{font-size:12px;line-height:1.5}a{color:var(--link)}
+</style>
+</body></html>

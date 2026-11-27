@@ -14,6 +14,21 @@
 
 int main(int argc, char** argv) {
     if (argc != 3) return 2;
+    if (std::string(argv[2]) == "--read") {
+        std::ifstream file(argv[1], std::ios::binary);
+        if (!file) return 3;
+        std::string old((std::istreambuf_iterator<char>(file)), {});
+        if (file.bad()) return 3;
+        const rulesfile::Parsed cfg = rulesfile::Parse(old, worldopt::ValueOk);
+        for (int i=0;i<rulesfile::kRuleCount;++i) {
+            const auto& rule=rulesfile::Rules()[i];
+            const auto it=cfg.rules.find(rule.key);
+            std::cout << rule.key << '\t' << rule.label << '\t'
+                      << (it==cfg.rules.end() ? "" : rulesfile::Shown(rule.key,it->second))
+                      << '\t' << rule.note << '\n';
+        }
+        return std::cout.good() ? 0 : 3;
+    }
     std::string input((std::istreambuf_iterator<char>(std::cin)), {});
     if (input.size() > 65536 || input.find('\0') != std::string::npos) {
         std::cerr << "Invalid configuration size or NUL byte\n"; return 2;

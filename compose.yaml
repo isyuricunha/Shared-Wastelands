@@ -1,6 +1,6 @@
 services:
   kenshi:
-    image: ghcr.io/isyuricunha/shared-wastelands:0.4.5
+    image: &server-image ghcr.io/isyuricunha/shared-wastelands:0.4.5
     platform: linux/amd64
     init: true
     restart: unless-stopped
@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:27016:27016/udp"
     environment:
       SERVER_PORT: "27016"
-      WORLD_NAME: "default"
+      WORLD_NAME: &world-name "default"
       MAX_CONNECTED: "16"
       # Optional upstream rules: uncomment and edit the desired settings.
       # Unspecified settings, including existing passwords, are preserved.
@@ -49,17 +49,40 @@ services:
       - kenshi-data:/data
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import os; p=int(os.environ['SERVER_PORT']); assert any(int(l.split()[1].rsplit(':',1)[1],16)==p for l in open('/proc/net/udp').read().splitlines()[1:])"]
-      interval: 15s
-      timeout: 5s
-      retries: 4
-      start_period: 45s
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+  panel:
+    image: *server-image
+    platform: linux/amd64
+    profiles: ["panel"]
+    init: true
+    restart: unless-stopped
+    entrypoint: ["python3", "/opt/shared-wastelands/panel.py"]
+    healthcheck:
+      disable: true
+    environment:
+      WORLD_NAME: *world-name
+      PANEL_PASSWORD: "change-me-before-use"
+      PYTHONUNBUFFERED: "1"
+    ports:
+      # Change PANEL_PASSWORD before enabling. Use VPN or TLS, not public HTTP.
+      - "127.0.0.1:27017:27017/tcp"
+    volumes:
+      - kenshi-data:/data
+    depends_on:
+      kenshi:
+        condition: service_healthy
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
 
 volumes:
   kenshi-data:

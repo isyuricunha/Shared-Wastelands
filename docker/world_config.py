@@ -5,7 +5,9 @@ import subprocess
 import tempfile
 
 def apply_rules(world: Path, name: str) -> None:
-    overlay = os.environ.get("WORLD_RULES", "")
+    apply_overlay(world, name, os.environ.get("WORLD_RULES", ""))
+
+def apply_overlay(world: Path, name: str, overlay: str, expected: bytes | None = None) -> None:
     if not any(line.strip() and not line.lstrip().startswith("#") for line in overlay.splitlines()):
         return
     target = world / "rules.txt"
@@ -15,6 +17,8 @@ def apply_rules(world: Path, name: str) -> None:
         old = target.read_bytes()
     else:
         old = b""
+    if expected is not None and old != expected:
+        raise ValueError("Rules changed; reload before saving")
     # The upstream helper reads the original through an isolated temporary file.
     with tempfile.TemporaryDirectory(dir=world) as tmp:
         source = Path(tmp) / "original"
@@ -34,6 +38,8 @@ def apply_rules(world: Path, name: str) -> None:
             out.write(proc.stdout)
             out.flush()
             os.fsync(out.fileno())
+        if (target.read_bytes() if target.exists() else b"") != old:
+            raise ValueError("Rules changed; reload before saving")
         os.replace(updated, target)
         fd = os.open(world, os.O_DIRECTORY | os.O_RDONLY)
         try:

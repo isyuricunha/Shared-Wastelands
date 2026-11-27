@@ -16,3 +16,16 @@ docker/*
 !docker/rules-config.cpp
 !src/common/
 !src/common/**
+
+!docker/panel.py
+!panel/
+!panel/package.json
+!panel/package-lock.json
+!panel/astro.config.mjs
+!panel/LICENSE-YUTHEME.txt
+!panel/src/
+!panel/src/**
+
+!src/coop-plugin/third_party/enet/**
+!docker/tests/
+!docker/tests/enet-probe.c
