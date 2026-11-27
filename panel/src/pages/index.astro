@@ -8,6 +8,7 @@ import '../yutheme.css';
 <div id="starfield" aria-hidden="true"></div>
 <main>
 <header><div><small>DEDICATED SERVER</small><h1>Shared Wastelands</h1><p>World configuration</p></div><button id="motion" type="button">Disable background</button></header>
+<section class="surface"><h2>Server status</h2><p id="server-state" role="status">Connecting…</p><p id="resources" class="muted"></p><div id="controls" class="controls"><button data-action="start">Start</button><button data-action="stop">Stop</button><button data-action="restart">Restart</button><button data-action="backup">Backup (stopped server)</button></div><p id="control-result" role="status"></p><details><summary>Recent server events</summary><pre id="events"></pre></details></section>
 <section class="surface"><h2>World</h2><p id="world">Loading configuration…</p><p class="muted">Network, player limit and startup overrides are managed in Compose. World rules are reloaded by the game server. Explicit Compose overrides are reapplied on restart.</p><button id="reload" type="button">Reload rules</button></section>
 <section class="surface"><h2>Gameplay rules</h2><p class="muted">Leave unchanged values alone. Only edited fields are saved. Empty inputs do not reset rules.</p><form id="rules"><div id="fields" class="fields"></div><button id="save" type="submit" disabled>Save changes</button></form><p id="status" role="status" aria-live="polite"></p></section>
 <section class="surface"><h2>World access</h2><p class="muted">Passwords are never displayed. Leave blank to keep existing values. To clear a password, edit Compose explicitly.</p><form id="passwords"><label>World password<input type="password" name="world password" autocomplete="new-password"/></label><label>Admin password<input type="password" name="admin password" autocomplete="new-password"/></label><label>Owner password<input type="password" name="owner password" autocomplete="new-password"/></label><button type="submit">Update passwords</button></form></section>
@@ -71,6 +72,34 @@ document.getElementById('passwords')!.addEventListener('submit',async e=>{
  if (await update(changes)) form.reset();
 });
 load().catch(e=>status.textContent=e.message);
+const controlResult=document.getElementById('control-result')!;
+const buttons=[...document.querySelectorAll<HTMLButtonElement>('[data-action]')];
+let controlBusy=false;
+async function refreshStatus() {
+ try {
+  const res=await fetch('/api/status',{cache:'no-store'});
+  if(!res.ok) throw new Error('Supervisor unavailable');
+  const data=await res.json();
+  document.getElementById('server-state')!.textContent=data.state==='ready'?'UDP listening':data.state;
+  document.getElementById('resources')!.textContent='Uptime: '+data.uptime_seconds+' s · RAM: '+(data.resources.memory_bytes===undefined?'unavailable':(data.resources.memory_bytes/1048576).toFixed(1)+' MiB')+' · Configured slots: '+data.max_connected;
+  document.getElementById('events')!.textContent=data.events.map((e:{at:string,event:string})=>e.at+' '+e.event).join('\n')+(data.last_archive?'\nLatest backup: '+data.last_archive:'');
+  for(const b of buttons) b.disabled=controlBusy||!(b.dataset.action==='start'?data.state==='stopped':b.dataset.action==='backup'?data.state==='stopped'&&data.clean_stop:['ready','starting'].includes(data.state));
+ } catch {document.getElementById('server-state')!.textContent='Supervisor unavailable';for(const b of buttons)b.disabled=true;}
+}
+for(const b of buttons)b.addEventListener('click',async()=>{
+ const action=b.dataset.action!;
+ if(!window.confirm('Confirm '+action+'?'))return;
+ controlBusy=true;buttons.forEach(x=>x.disabled=true);
+ try{
+  const res=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({action,confirm:true})});
+  const data=await res.json();
+  if(!res.ok)throw new Error(data.error||'Operation refused');
+  controlResult.textContent=data.archive?'Backup created: '+data.archive:'Request accepted.';
+ }catch(e){controlResult.textContent=e instanceof Error?e.message:'Operation failed';}
+ finally{controlBusy=false;await refreshStatus();}
+});
+void refreshStatus();setInterval(refreshStatus,5000);
+
 </script>
 <style is:global>
 #starfield{position:fixed;inset:0;pointer-events:none;z-index:0}
@@ -86,6 +115,6 @@ input,button{font:inherit;padding:10px 12px;border-radius:var(--radius-md);borde
 input{background:var(--yu-bg-input);color:var(--text-primary);min-width:0}
 button{background:var(--action-primary);color:var(--on-action);font-weight:600;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible{outline:2px solid var(--action-primary);outline-offset:2px}
-#save{margin-top:20px}footer{font-size:12px;line-height:1.5}a{color:var(--link)}
+.controls{display:flex;gap:8px;flex-wrap:wrap}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#save{margin-top:20px}footer{font-size:12px;line-height:1.5}a{color:var(--link)}
 </style>
 </body></html>

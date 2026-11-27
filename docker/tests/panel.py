@@ -3,6 +3,7 @@ import base64
 import json
 import re
 import secrets
+import statistics
 import subprocess
 import sys
 import time
@@ -13,6 +14,7 @@ from uuid import uuid4
 image = sys.argv[1]
 name = "sw-panel-test-" + uuid4().hex[:10]
 game, panel, volume = name+"-game", name+"-panel", name+"-data"
+control_volume, restored, recovered = name+"-control", name+"-restored", name+"-recovered"
 password = secrets.token_urlsafe(24)
 world_password = secrets.token_urlsafe(24)
 def docker(*args, check=True):
@@ -40,13 +42,26 @@ def wait_for(fn):
         time.sleep(.5)
     raise AssertionError("Timed out waiting for readiness")
 try:
-    docker("volume","create",volume)
-    docker("run","-d","--name",game,"--init","--cap-drop","ALL","--security-opt","no-new-privileges","-e","WORLD_RULES=damage = 1.5\nworld password = "+world_password,"-v",volume+":/data",image)
+    for v in (volume,control_volume,restored):docker("volume","create",v)
+    boot_started=time.monotonic()
+    docker("run","-d","--name",game,"--init","--cap-drop","ALL","--security-opt","no-new-privileges","-e","PANEL_CONTROL=1","-v",control_volume+":/control","-e","WORLD_RULES=damage = 1.5\nworld password = "+world_password,"-v",volume+":/data",image)
     wait_for(lambda: docker("exec",game,"/opt/shared-wastelands/enet-probe","127.0.0.1","27016") is not None)
+    boot_seconds=time.monotonic()-boot_started
+    if "--benchmark" in sys.argv:
+        samples=[]
+        for _ in range(10):
+            t=time.monotonic()
+            docker("exec",game,"/opt/shared-wastelands/enet-probe","127.0.0.1","27016")
+            samples.append((time.monotonic()-t)*1000)
+        print("Cold container startup to ENet readiness (s):", round(boot_seconds,2))
+        print("ENet probe + Docker exec wall time (ms), median / max:",round(statistics.median(samples),2),round(max(samples),2))
+        print("Game idle memory and CPU sample:",docker("stats","--no-stream","--format","{{.MemUsage}} {{.CPUPerc}}",game))
+        print("Game writable layer:",docker("inspect","--size","-f","{{.SizeRw}}",game))
+        print("Image bytes:",docker("image","inspect","-f","{{.Size}}",image))
     # Default credential must be refused even if the panel profile is enabled.
     failed=subprocess.run(["docker","run","--rm","-e","PANEL_PASSWORD=change-me-before-use","--entrypoint","python3",image,"/opt/shared-wastelands/panel.py"],capture_output=True,timeout=15)
     assert failed.returncode != 0
-    docker("run","-d","--name",panel,"--init","--cap-drop","ALL","--security-opt","no-new-privileges","--no-healthcheck","-p","127.0.0.1::27017/tcp","-e","PANEL_PASSWORD="+password,"-v",volume+":/data","--entrypoint","python3",image,"/opt/shared-wastelands/panel.py")
+    docker("run","-d","--name",panel,"--init","--cap-drop","ALL","--security-opt","no-new-privileges","--no-healthcheck","-p","127.0.0.1::27017/tcp","-e","PANEL_PASSWORD="+password,"--read-only","-v",control_volume+":/control:ro","--entrypoint","python3",image,"/opt/shared-wastelands/panel.py")
     url="http://"+docker("port",panel,"27017/tcp")
     wait_for(lambda: request("/",authenticated=False)[0]==401)
     assert request("/api/rules",authenticated=False)[0]==401
@@ -76,10 +91,41 @@ try:
     wait_for(lambda: "rules: rules.txt edit taken" in docker("exec",game,"cat","/data/worlds/default/shared-wastelands-server.log"))
     print("Panel authentication, assets, CSRF, validation, stale revision and live rule reload: PASS")
     print("Panel memory and CPU sample:",docker("stats","--no-stream","--format","{{.MemUsage}} {{.CPUPerc}}",panel))
+    def state():
+        code,body=request("/api/status"); assert code==200
+        return json.loads(body)
+    def action(act,confirmed=True):
+        return request("/api/control",{"action":act,"confirm":confirmed})[0]
+    wait_for(lambda:state()["state"]=="ready")
+    assert action("stop",False)==400
+    assert action("arbitrary")==400
+    assert action("backup")==409
+    assert action("restart")==200
+    wait_for(lambda:state()["state"]=="ready" and sum(e["event"]=="server_starting" for e in state()["events"])>=2)
+    assert action("stop")==200
+    wait_for(lambda:state()["state"]=="stopped" and state()["clean_stop"])
+    assert action("backup")==200
+    wait_for(lambda:state()["state"]=="stopped" and state()["last_archive"])
+    archive=state()["last_archive"]
+    identity=docker("exec",game,"sha256sum","/data/worlds/default/world.txt").split()[0]
+    # Restore into a new isolated volume; never overwrite a live world.
+    docker("run","--rm","--entrypoint","sh","-v",volume+":/source:ro","-v",restored+":/data",image,"-c","mkdir -p /data/backups && cp /source/backups/"+archive+" /data/backups/")
+    docker("run","--rm","--entrypoint","python3","-v",restored+":/data",image,"/opt/shared-wastelands/world_backup.py","restore","--world","default","--archive",archive)
+    duplicate=subprocess.run(["docker","run","--rm","--entrypoint","python3","-v",restored+":/data",image,"/opt/shared-wastelands/world_backup.py","restore","--world","default","--archive",archive],capture_output=True,timeout=15)
+    assert duplicate.returncode != 0
+    docker("run","-d","--name",recovered,"--init","-v",restored+":/data",image)
+    wait_for(lambda:docker("exec",recovered,"/opt/shared-wastelands/enet-probe","127.0.0.1","27016") is not None)
+    assert docker("exec",recovered,"sha256sum","/data/worlds/default/world.txt").split()[0]==identity
+    docker("stop","-t","100",recovered)
+    assert docker("inspect","-f","{{.State.ExitCode}}",recovered)=="0"
+    assert action("start")==200
+    wait_for(lambda:state()["state"]=="ready")
     docker("stop","-t","100",game)
     assert docker("inspect","-f","{{.State.ExitCode}}",game)=="0"
     assert "The world has stopped." in docker("logs",game)
+    assert request("/api/status")[0]==503
+    print("Restricted supervisor: restart, stop, offline backup, restore, start and unavailable status: PASS")
 finally:
-    for container in [panel,game]:
+    for container in [panel,game,recovered]:
         docker("rm","-f",container,check=False)
-    docker("volume","rm",volume,check=False)
+    for v in (volume,control_volume,restored):docker("volume","rm",v,check=False)

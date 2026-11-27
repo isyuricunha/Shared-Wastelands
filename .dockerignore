@@ -29,3 +29,5 @@ docker/*
 !src/coop-plugin/third_party/enet/**
 !docker/tests/
 !docker/tests/enet-probe.c
+
+!docker/world_backup.py

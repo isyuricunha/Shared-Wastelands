@@ -1,18 +1,16 @@
 """Optional authenticated static Astro panel. No Docker socket or shell execution."""
 import base64
-import hashlib
 import hmac
 import json
 import mimetypes
 import os
 from pathlib import Path
 import re
-import secrets
-import subprocess
+import socket
+import time
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
-from world_config import apply_overlay
 
 os.umask(0o077)
 name = os.environ.get("WORLD_NAME", "default")
@@ -21,30 +19,20 @@ if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", name):
     raise SystemExit("Invalid WORLD_NAME")
 if len(password) < 12 or password == "change-me-before-use":
     raise SystemExit("Set a non-default PANEL_PASSWORD of at least 12 characters")
-world = Path("/data/worlds") / name
 static = Path("/opt/shared-wastelands/panel")
-helper = "/opt/shared-wastelands/rules-config"
 auth = "Basic " + base64.b64encode(("admin:" + password).encode()).decode()
-lock = threading.Lock()
-revision_key = secrets.token_bytes(32)
 
-def revision(raw):
-    return hmac.new(revision_key, raw, hashlib.sha256).hexdigest()
-password_keys = {"world password", "admin password", "owner password"}
-
-def read_rules():
-    p = world / "rules.txt"
-    if p.is_symlink() or not p.is_file():
-        raise ValueError("World rules unavailable; start the game server first")
-    old = p.read_bytes()
-    proc = subprocess.run([helper, str(p), "--read"], capture_output=True, timeout=5, check=True)
-    if p.read_bytes() != old:
-        raise ValueError("Rules changed; reload before saving")
-    rows = []
-    for line in proc.stdout.decode().splitlines():
-        key, label, value, note = line.split("\t", 3)
-        rows.append(dict(key=key, label=label, value=value, note=note))
-    return old, rows
+def control(action, **fields):
+    with socket.socket(socket.AF_UNIX) as conn:
+        conn.settimeout(8)
+        conn.connect("/control/server.sock")
+        conn.sendall(json.dumps({"action":action,**fields}).encode()+b"\n")
+        with conn.makefile("rb") as src:
+            raw=src.readline(65536)
+    result=json.loads(raw)
+    if not result.get("ok"):
+        raise ValueError(result.get("error","Operation refused"))
+    return result["data"]
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "SharedWastelandsPanel"
@@ -71,18 +59,19 @@ class Handler(BaseHTTPRequestHandler):
     def authorized(self):
         value = self.headers.get("Authorization", "")
         if hmac.compare_digest(value.encode(),auth.encode()):return True
-        __import__("time").sleep(0.25)
+        time.sleep(0.25)
         self.send(401,b'{"error":"Authentication required"}',extra={"WWW-Authenticate":'Basic realm="Shared Wastelands", charset="UTF-8"'})
         return False
     def do_GET(self):
         if not self.authorized():return
         path = urlsplit(self.path).path
+        if path == "/api/status":
+            try:self.response(200,control("status"))
+            except (OSError,ValueError):self.response(503,{"error":"Supervisor unavailable"})
+            return
         if path == "/api/rules":
-            try:
-                with lock:old,rows = read_rules()
-                self.response(200,dict(world=name,revision=revision(old),rules=rows))
-            except (OSError,ValueError,subprocess.SubprocessError):
-                self.response(409,{"error":"World rules unavailable or changing; retry"})
+            try:self.response(200,control("rules_read"))
+            except (OSError,ValueError):self.response(409,{"error":"World rules unavailable or changing; retry"})
             return
         if path == "/":path="/index.html"
         target=(static/path.lstrip("/")).resolve()
@@ -91,7 +80,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200,target.read_bytes(),mimetypes.guess_type(target)[0] or "application/octet-stream")
     def do_POST(self):
         if not self.authorized():return
-        if self.path != "/api/rules":self.response(404,{"error":"Not found"});return
+        if self.path not in ("/api/rules","/api/control"):self.response(404,{"error":"Not found"});return
         host=self.headers.get("Host","")
         if self.headers.get("Origin") not in ("http://"+host,"https://"+host) or self.headers.get("X-SW-Panel")!="1" or self.headers.get_content_type()!="application/json":
             self.response(403,{"error":"Cross-origin request denied"});return
@@ -99,27 +88,30 @@ class Handler(BaseHTTPRequestHandler):
             length=int(self.headers.get("Content-Length","0"))
             if not 1<=length<=16384:raise ValueError()
             data=json.loads(self.rfile.read(length))
-            changes=data["changes"]
-            if not isinstance(changes,dict) or not 1<=len(changes)<=30:raise ValueError()
-            with lock:
-                old,rows=read_rules()
-                if data["revision"]!=revision(old):
-                    self.response(409,{"error":"Rules changed; reload before saving"});return
-                allowed={row["key"] for row in rows}|password_keys
-                for k,v in changes.items():
-                    if k not in allowed or not isinstance(v,str) or not v.strip() or len(v)>128 or any(c in v for c in "\r\n\x00"):
-                        raise ValueError()
-                overlay="\n".join(k+" = "+v for k,v in changes.items())+"\n"
-                apply_overlay(world,name,overlay,expected=old)
-            print("Panel updated world rules (values omitted).",flush=True)
-            self.response(200,{"saved":True})
-        except RuntimeError:
-            self.response(400,{"error":"One or more rules were rejected by the game validator"})
-        except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError):
-            self.response(400,{"error":"Invalid or stale configuration; reload and check inputs"})
+            if not isinstance(data, dict):
+                raise ValueError("Invalid request")
+            if self.path == "/api/control":
+                action=data.get("action")
+                if action not in {"start","stop","restart","backup"} or data.get("confirm") is not True:
+                    self.response(400,{"error":"Explicit confirmation required"});return
+                try:self.response(200,control(action))
+                except (OSError,ValueError):self.response(409,{"error":"Operation unavailable; refresh status"})
+                return
+            try:
+                result=control("rules_write",revision=data.get("revision"),changes=data.get("changes"))
+                self.response(200,result)
+            except ValueError as e:
+                message=str(e)
+                self.response(409 if message.startswith("Rules changed") else 400,{"error":message})
+            except OSError:
+                self.response(503,{"error":"Supervisor unavailable"})
+        except (ValueError,KeyError,TypeError,OSError):
+            self.response(400,{"error":"Invalid request"})
 
 class PanelServer(ThreadingHTTPServer):
     daemon_threads = True
+    def handle_error(self, request, client_address):
+        print("Panel request failed (details omitted).", flush=True)
     slots = threading.BoundedSemaphore(8)
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):

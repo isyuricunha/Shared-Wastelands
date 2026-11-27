@@ -47,3 +47,52 @@ def apply_overlay(world: Path, name: str, overlay: str, expected: bytes | None =
         finally:
             os.close(fd)
     print("Applied configured world rules; existing unspecified settings preserved.", flush=True)
+
+
+class RulesEditor:
+    """Expose validated, password-free snapshots and optimistic updates."""
+    def __init__(self, world, name):
+        import secrets
+        self.world = world
+        self.name = name
+        self.key = secrets.token_bytes(32)
+
+    def revision(self, raw):
+        import hmac
+        return hmac.digest(self.key, raw, "sha256").hex()
+
+    def snapshot(self):
+        target = self.world / "rules.txt"
+        if target.is_symlink() or not target.is_file():
+            raise ValueError("World rules unavailable")
+        old = target.read_bytes()
+        proc = subprocess.run(
+            ["/opt/shared-wastelands/rules-config", str(target), "--read"],
+            capture_output=True, timeout=5, check=True)
+        if target.read_bytes() != old:
+            raise ValueError("Rules changed; reload before saving")
+        rows = []
+        for line in proc.stdout.decode().splitlines():
+            key, label, value, note = line.split("\t", 3)
+            rows.append(dict(key=key, label=label, value=value, note=note))
+        return old, rows
+
+    def read(self):
+        old, rows = self.snapshot()
+        return dict(world=self.name, revision=self.revision(old), rules=rows)
+
+    def update(self, revision, changes):
+        old, rows = self.snapshot()
+        if revision != self.revision(old):
+            raise ValueError("Rules changed; reload before saving")
+        allowed = {row["key"] for row in rows} | {"world password", "admin password", "owner password"}
+        if not isinstance(changes, dict) or not 1 <= len(changes) <= 30:
+            raise ValueError("Invalid configuration")
+        for k, v in changes.items():
+            if k not in allowed or not isinstance(v, str) or not v.strip() or len(v)>128 or any(c in v for c in "\r\n\x00"):
+                raise ValueError("Invalid configuration")
+        overlay = "\n".join(k+" = "+v for k,v in changes.items())+"\n"
+        try:
+            apply_overlay(self.world, self.name, overlay, expected=old)
+        except RuntimeError:
+            raise ValueError("One or more rules were rejected by the game validator") from None

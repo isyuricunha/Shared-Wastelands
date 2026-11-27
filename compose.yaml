@@ -12,6 +12,7 @@ services:
       SERVER_PORT: "27016"
       WORLD_NAME: &world-name "default"
       MAX_CONNECTED: "16"
+      PANEL_CONTROL: "1"
       # Optional upstream rules: uncomment and edit the desired settings.
       # Unspecified settings, including existing passwords, are preserved.
       WORLD_RULES: |
@@ -47,6 +48,7 @@ services:
         # different mods = Accepted
     volumes:
       - kenshi-data:/data
+      - kenshi-control:/control
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     logging:
@@ -60,6 +62,7 @@ services:
     platform: linux/amd64
     profiles: ["panel"]
     init: true
+    read_only: true
     restart: unless-stopped
     entrypoint: ["python3", "/opt/shared-wastelands/panel.py"]
     healthcheck:
@@ -72,10 +75,10 @@ services:
       # Change PANEL_PASSWORD before enabling. Use VPN or TLS, not public HTTP.
       - "127.0.0.1:27017:27017/tcp"
     volumes:
-      - kenshi-data:/data
+      - kenshi-control:/control:ro
     depends_on:
       kenshi:
-        condition: service_healthy
+        condition: service_started
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     logging:
@@ -86,3 +89,4 @@ services:
 
 volumes:
   kenshi-data:
+  kenshi-control:
