@@ -19,7 +19,7 @@ const nav = [
 <aside class="sidebar" aria-label="Server administration">
  <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></svg></span><span><strong>Shared Wastelands</strong><small>Server administration</small></span></a>
  <nav aria-label="Main navigation"><p class="nav-label">Workspace</p><div class="nav-links">{nav.map(item=><a href={'#'+item.id} data-view={item.id} aria-current={item.id==='overview'?'page':undefined}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d={item.icon}/></svg><span>{item.label}</span></a>)}</div></nav>
- <div class="sidebar-bottom"><button id="motion" type="button" class="yu-btn yu-btn-outline" aria-pressed="true">Disable background</button><button id="logout" type="button" class="yu-btn yu-btn-outline">Sign out</button></div>
+ <div class="sidebar-bottom"><p id="language-status" role="status" class="muted"></p><button id="language" type="button" class="yu-btn yu-btn-outline">Language</button><button id="motion" type="button" class="yu-btn yu-btn-outline" aria-pressed="true">Disable background</button><button id="logout" type="button" class="yu-btn yu-btn-outline">Sign out</button></div>
 </aside>
 <main id="content" tabindex="-1">
  <section id="overview" class="view" aria-labelledby="overview-heading">
@@ -34,7 +34,7 @@ const nav = [
  <section class="surface"><div class="section-head"><div><h2>Manage your world</h2><p>Customize gameplay, manage access, and protect your saves.</p></div></div><div class="quick-links"><a href="#rules-view"><strong>World rules</strong><span>Gameplay and multiplayer settings</span></a><a href="#access"><strong>Access</strong><span>World and administrator passwords</span></a><a href="#backups"><strong>Backups</strong><span>Create a consistent world archive</span></a></div></section>
  </section>
  <section id="rules-view" class="view" hidden aria-labelledby="rules-heading"><header class="page-heading"><div><p class="eyebrow">Configuration</p><h1 id="rules-heading">World rules</h1><p class="muted">Edit gameplay settings. Compose overrides are reapplied on restart.</p></div><button class="yu-btn yu-btn-outline" id="reload" type="button">Reload rules</button></header>
- <div class="surface"><div class="section-head"><div><h2>Gameplay settings</h2><p>Only edited values are saved. Existing settings stay unchanged.</p></div></div><label for="filter">Find a setting</label><input id="filter" class="yu-input" type="search" placeholder="Search rules…" autocomplete="off"/><p id="filter-count" class="muted" role="status"></p><form id="rules"><div id="fields" class="rule-list"></div><div class="form-footer"><span id="dirty" class="muted">No unsaved changes</span><button class="yu-btn yu-btn-primary" id="save" type="submit" disabled>Save changes</button></div></form><p id="status" role="status"></p></div></section>
+ <div class="surface"><div class="section-head"><div><h2>Gameplay settings</h2><p>Only edited values are saved. Existing settings stay unchanged.</p></div></div><label for="filter">Find a setting</label><input id="filter" class="yu-input" type="search" placeholder="Search rules…" autocomplete="off"/><p id="filter-count" class="muted" role="status"></p><form id="rules"><p class="muted">Stored rules, server defaults and host-supplied settings are distinguished below. Values may differ from live game settings until the server reloads.</p><div id="fields" class="rule-list"></div><div class="form-footer"><span id="dirty" class="muted">No unsaved changes</span><button class="yu-btn yu-btn-outline" id="discard" type="button" disabled>Discard edits</button><button class="yu-btn yu-btn-primary" id="save" type="submit" disabled>Save changes</button></div></form><p id="status" role="status"></p></div></section>
  <section id="access" class="view" hidden aria-labelledby="access-heading"><header class="page-heading"><div><p class="eyebrow">Security</p><h1 id="access-heading">Access</h1><p class="muted">Manage credentials used by the game.</p></div></header><div class="surface"><div class="section-head"><div><h2>World passwords</h2><p>Passwords are never displayed. Leave a field empty to keep its current value.</p></div></div><form id="passwords"><label>World password<input class="yu-input" type="password" name="world password" autocomplete="new-password"/></label><label>Administrator password<input class="yu-input" type="password" name="admin password" autocomplete="new-password"/></label><label>Owner password<input class="yu-input" type="password" name="owner password" autocomplete="new-password"/></label><p class="muted">To clear a password, set an explicit empty value in Compose.</p><button class="yu-btn yu-btn-primary" type="submit">Update passwords</button></form><p id="password-status" role="status"></p></div></section>
  <section id="backups" class="view" hidden aria-labelledby="backup-heading"><header class="page-heading"><div><p class="eyebrow">Data protection</p><h1 id="backup-heading">Backups</h1><p class="muted">Preserve your world before updates or changes.</p></div></header><div class="surface"><div class="section-head"><div><h2>Create a world backup</h2><p>Stop the server cleanly first. Backups include sensitive world data; store a separate copy securely.</p></div></div><p id="backup-state" class="muted">Checking availability…</p><button class="yu-btn yu-btn-primary" data-action="backup" disabled>Create backup</button><p id="backup-result" role="status"></p><hr/><h2>Latest backup</h2><p id="latest-backup" class="mono muted">No backup recorded in this session.</p><p class="muted">Restore to a new world using the offline helper. This panel cannot overwrite an existing world.</p></div></section>
  <section id="activity" class="view" hidden aria-labelledby="activity-heading"><header class="page-heading"><div><p class="eyebrow">Diagnostics</p><h1 id="activity-heading">Activity</h1><p class="muted">Recent sanitized supervisor events, not raw game logs.</p></div></header><section class="surface"><h2>Event history</h2><div id="events" class="events" aria-live="off">Waiting for server…</div></section></section>
@@ -44,24 +44,25 @@ const nav = [
 <dialog id="confirmation" aria-labelledby="dialog-title" aria-describedby="dialog-description"><form method="dialog"><h2 id="dialog-title">Confirm action</h2><p id="dialog-description"></p><div class="actions"><button class="yu-btn yu-btn-outline" value="cancel" autofocus>Cancel</button><button id="dialog-confirm" class="yu-btn yu-btn-primary" value="confirm">Confirm</button></div></form></dialog>
 <script>
 import { mountStarfieldDepth } from '../starfield-depth';
+import {t, initLocale, locale, errorText, ruleText, countText} from '../i18n';
 const layer = document.getElementById('starfield')!;
 let enabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dispose = enabled ? mountStarfieldDepth(layer) : ()=>{};
 const motion=document.getElementById('motion')!;
-motion.textContent=enabled?'Disable background':'Enable background';motion.setAttribute('aria-pressed',String(enabled));
+motion.textContent=enabled?t("Disable background"):t("Enable background");motion.setAttribute('aria-pressed',String(enabled));
 document.getElementById('motion')!.addEventListener('click', () => {
  enabled = !enabled;
  if (enabled) dispose = mountStarfieldDepth(layer); else dispose();
- motion.textContent = enabled ? 'Disable background' : 'Enable background';motion.setAttribute('aria-pressed',String(enabled));
+ motion.textContent = enabled ? t("Disable background") : t("Enable background");motion.setAttribute('aria-pressed',String(enabled));
 });
 async function api(path:string, options?:RequestInit) {
  const response=await fetch(path,options);
- if(response.status===401){window.location.replace('/login');throw new Error('Session expired');}
+ if(response.status===401){window.location.replace('/login');throw new Error(t("Session expired"));}
  return response;
 }
 document.getElementById('logout')!.addEventListener('click',async()=>{
- try{await api('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:'{}'});window.location.replace('/login');}
- catch{window.location.replace('/login');}
+ try{const res=await api('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:'{}'});if(!res.ok)throw new Error();window.location.replace('/login');}
+ catch{document.getElementById('language-status')!.textContent=t('Operation failed');}
 });
 const views=[...document.querySelectorAll<HTMLElement>('.view')];
 const links=[...document.querySelectorAll<HTMLAnchorElement>('[data-view]')];
@@ -75,94 +76,188 @@ window.addEventListener('hashchange',()=>navigate(true));navigate();
 const fields = document.getElementById('fields')!;
 const status = document.getElementById('status')!;
 const save = document.getElementById('save') as HTMLButtonElement;
-let revision = '';
-let baseline = new Map<string,string>();
-let busy = false;
+const discard=document.getElementById('discard') as HTMLButtonElement;
 const filter=document.getElementById('filter') as HTMLInputElement;
+const rulesForm=document.getElementById('rules') as HTMLFormElement;
+const passwordsForm=document.getElementById('passwords') as HTMLFormElement;
+type Rule={key:string,label:string,note:string,value:string,source:'file'|'server-default'|'client',effective:string|null,default:string|null,suggested:string|null,kind:'number'|'choice'|'boolean',group:string,min?:number,max?:number,step?:number|string,gameRange?:number[],choices?:{wire:string,label:string}[]};
+let revision='';
+let snapshot:Rule[]=[];
+const pending=new Map<string,string>();
+let busy=false;
+let loading=false;
+function passwordDirty(){return [...passwordsForm.querySelectorAll<HTMLInputElement>('input')].some(i=>i.value.length>0);}
+initLocale(()=>{
+ if(pending.size||passwordDirty()||busy||loading){
+  document.getElementById('language-status')!.textContent=t('Save or discard rule edits before continuing.');
+  return false;
+ }
+ return true;
+});
+window.addEventListener('beforeunload',e=>{if(pending.size||passwordDirty()||busy){e.preventDefault();e.returnValue='';}});
 function updateDirty(){
- const count=[...fields.querySelectorAll<HTMLInputElement>('input')].filter(i=>i.value!==baseline.get(i.name)).length;
- document.getElementById('dirty')!.textContent=count?count+' unsaved change(s)':'No unsaved changes';
- save.disabled=busy||!revision||count===0;
+ const n=pending.size;
+ document.getElementById('dirty')!.textContent=n?countText(n,'dirty'):t('No unsaved changes');
+ save.disabled=busy||loading||!revision||!n;
+ discard.disabled=busy||loading||!n;
+ for(const el of fields.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button'))el.disabled=busy||loading;
+ for(const el of passwordsForm.querySelectorAll<HTMLInputElement|HTMLButtonElement>('input,button'))el.disabled=busy||loading||!revision;
 }
 function filterRules(){
- const q=filter.value.trim().toLowerCase();let count=0;
- for(const row of fields.querySelectorAll<HTMLElement>('.rule-row')){row.hidden=!(row.textContent||'').toLowerCase().includes(q);if(!row.hidden)count++;}
- document.getElementById('filter-count')!.textContent=count+' settings'+(q?' found':'');
+ const q=filter.value.trim().toLocaleLowerCase(locale);let count=0;
+ for(const row of fields.querySelectorAll<HTMLElement>('.rule-row')){
+  row.hidden=!(row.textContent||'').toLocaleLowerCase(locale).includes(q);
+  if(!row.hidden)count++;
+ }
+ for(const section of fields.querySelectorAll<HTMLElement>('.rule-group')){
+  section.hidden=!section.querySelector('.rule-row:not([hidden])');
+ }
+ document.getElementById('filter-count')!.textContent=countText(count,'filter');
 }
-filter.addEventListener('input',filterRules);fields.addEventListener('input',updateDirty);
-async function load() {
- const res = await api('/api/rules', {cache:'no-store'});
- if (!res.ok) throw new Error('Could not load rules');
- const data = await res.json();
- revision = data.revision;
- document.getElementById('world')!.textContent = data.world;
- fields.replaceChildren(); baseline.clear();
- for (const rule of data.rules) {
-  const row=document.createElement('div');row.className='rule-row';
-  const label = document.createElement('label');
-  label.textContent = rule.label;
-  const input = document.createElement('input');
-  input.name = rule.key; input.value = rule.value; input.maxLength = 128;input.className='yu-input';input.id='rule-'+rule.key;label.htmlFor=input.id;
-  baseline.set(rule.key, rule.value);
-  const hint = document.createElement('small'); hint.textContent = rule.note;
-  hint.id=input.id+'-hint';input.setAttribute('aria-describedby',hint.id);const desc=document.createElement('div');desc.append(label,hint);row.append(desc,input);fields.append(row);
+filter.addEventListener('input',filterRules);
+function record(rule:Rule,value:string,row:HTMLElement){
+ if(rule.value && value===rule.value)pending.delete(rule.key);
+ else pending.set(rule.key,value);
+ row.dataset.edited=String(pending.has(rule.key));updateDirty();
+}
+function renderRules(){
+ fields.replaceChildren();
+ const groups:Record<string,string>={difficulty:'Difficulty',world:'World settings',coop:'Multiplayer',mods:'Mods'};
+ let group='';
+ let section:HTMLElement=fields;
+ for(const rule of snapshot){
+  if(group!==rule.group){
+   group=rule.group;
+   section=document.createElement('section');section.className='rule-group';
+   const h=document.createElement('h3');h.textContent=t(groups[group]||group);section.append(h);fields.append(section);
+  }
+  const row=document.createElement('div');row.className='rule-row';row.dataset.key=rule.key;
+  const desc=document.createElement('div');desc.className='rule-description';
+  const name=document.createElement('label');name.id='label-'+rule.key;
+  const [label,note]=ruleText(rule.key,rule.label,rule.note);name.textContent=label;
+  const hint=document.createElement('small');hint.id='hint-'+rule.key;hint.textContent=note;
+  const source=document.createElement('span');source.className='rule-origin yu-chip';
+  source.textContent=t(rule.source==='file'?'Configured':rule.source==='server-default'?'Server default':'Inherited from game');
+  if(rule.source==='client'){
+   source.title=t('The host game supplies this value. A suggestion is not a confirmed live setting.');
+   const extra=document.createElement('small');extra.className='source-note';
+   extra.textContent=rule.suggested===null?t('Not set by host yet'):t('Suggested value')+': '+t(rule.suggested);
+   desc.append(name,hint,source,extra);
+  }else desc.append(name,hint,source);
+  const controls=document.createElement('div');controls.className='rule-controls';
+  let current=pending.get(rule.key)??rule.effective??rule.suggested??'';
+  let setControl:(v:string)=>void;
+  if(rule.kind==='number'){
+   const input=document.createElement('input');input.type='number';input.inputMode=rule.step===1?'numeric':'decimal';input.className='yu-input';input.id='rule-'+rule.key;input.name=rule.key;
+   input.min=String(rule.min);input.max=String(rule.max);input.step=String(rule.step);input.value=current;
+   name.htmlFor=input.id;input.setAttribute('aria-describedby',hint.id);input.setAttribute('aria-labelledby',name.id);
+   input.addEventListener('input',()=>{input.required=true;record(rule,input.value,row);});
+   controls.append(input);setControl=v=>{input.value=v;input.required=true;};
+   if(rule.gameRange){
+    const range=document.createElement('small');range.className='muted';range.textContent=t('Standard in-game range')+': '+rule.gameRange.join('–');controls.append(range);
+   }
+  }else if(rule.kind==='boolean'){
+   const button=document.createElement('button');button.type='button';button.className='rule-switch';button.id='rule-'+rule.key;button.setAttribute('role','switch');button.setAttribute('aria-labelledby',name.id);button.setAttribute('aria-describedby',hint.id);
+   const track=document.createElement('span');track.className='switch-track';track.setAttribute('aria-hidden','true');const thumb=document.createElement('span');track.append(thumb);
+   const value=document.createElement('span');button.append(track,value);
+   setControl=v=>{current=v;button.setAttribute('aria-checked',String(v==='on'));value.textContent=t(v||'Not set by host yet');};
+   setControl(current);name.htmlFor=button.id;button.addEventListener('click',()=>{const v=current==='on'?'off':'on';setControl(v);record(rule,v,row);});controls.append(button);
+  }else{
+   const fieldset=document.createElement('fieldset');fieldset.className='rule-choices';fieldset.setAttribute('aria-labelledby',name.id);fieldset.setAttribute('aria-describedby',hint.id);
+   const choices=[...(rule.choices||[])];
+   if(current&&!choices.some(c=>c.label===current))choices.push({wire:current,label:current});
+   const radios:HTMLInputElement[]=[];
+   for(const [i,choice] of choices.entries()){
+    const label=document.createElement('label');label.className='rule-choice';
+    const input=document.createElement('input');input.type='radio';input.name=rule.key;input.value=choice.label;input.id='rule-'+rule.key+'-'+i;
+    input.checked=current===choice.label;input.addEventListener('change',()=>{record(rule,input.value,row);});
+    const span=document.createElement('span');span.textContent=t(choice.label);label.append(input,span);fieldset.append(label);radios.push(input);
+   }
+   setControl=v=>{for(const input of radios)input.checked=input.value===v;};
+   if(!current){const empty=document.createElement('small');empty.className='muted';empty.textContent=t('Choose a value');controls.append(empty);}
+   controls.append(fieldset);
+  }
+  const fallback=rule.default??rule.suggested;
+  if(fallback!==null && (rule.source!=='file'||rule.value!==fallback)){
+   const apply=document.createElement('button');apply.type='button';apply.className='rule-default';apply.textContent=t(rule.default!==null?'Apply default':'Apply suggestion');
+   apply.addEventListener('click',()=>{setControl(fallback);record(rule,fallback,row);});controls.append(apply);
+  }
+  row.dataset.edited=String(pending.has(rule.key));row.append(desc,controls);section.append(row);
  }
  updateDirty();filterRules();
 }
-async function update(changes: Record<string,string>) {
- if (busy || !revision || !Object.keys(changes).length) return false;
- busy=true; save.disabled=true;
- try {
-  const response = await api('/api/rules',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({revision,changes})});
-  const result = await response.json();
-  if(!response.ok) throw new Error(result.error || 'Save failed');
-  await load(); status.textContent='Saved. The server will reload the rules.'; return true;
- } catch(e) {status.textContent = e instanceof Error ? e.message : 'Save failed'; return false;}
- finally {busy=false;updateDirty();}
+async function load(){
+ if(loading)return;loading=true;updateDirty();
+ try{
+  const res=await api('/api/rules',{cache:'no-store'});
+  if(!res.ok)throw new Error(t('Could not load rules'));
+  const data=await res.json();revision=data.revision;snapshot=data.rules;
+  document.getElementById('world')!.textContent=data.world;
+  pending.clear();renderRules();
+ }finally{loading=false;updateDirty();}
 }
-document.getElementById('reload')!.addEventListener('click',()=>load().then(()=>status.textContent='Refreshed.').catch(e=>status.textContent=e.message));
-document.getElementById('rules')!.addEventListener('submit',e=>{
- e.preventDefault(); const changes: Record<string,string>={};
- for(const [k,v] of new FormData(e.target as HTMLFormElement)) if(String(v).trim() && String(v)!==baseline.get(k)) changes[k]=String(v);
- if(!Object.keys(changes).length){status.textContent='No changes to save.';return;}
- void update(changes);
+async function update(changes:Record<string,string>,target:HTMLElement){
+ if(busy||loading||!revision||!Object.keys(changes).length)return false;
+ busy=true;updateDirty();
+ try{
+  const response=await api('/api/rules',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({revision,changes})});
+  const result=await response.json();if(!response.ok){target.textContent=errorText(result.error,'Save failed');return false;}
+  try{await load();}catch{revision='';pending.clear();target.textContent=t('Saved. The server will reload the rules.')+' '+t('Could not load rules');return true;}
+  target.textContent=t('Saved. The server will reload the rules.');return true;
+ }catch(e){target.textContent=errorText(e,'Save failed');return false;}
+ finally{busy=false;updateDirty();}
+}
+discard.addEventListener('click',()=>{pending.clear();renderRules();status.textContent='';document.getElementById('language-status')!.textContent='';});
+document.getElementById('reload')!.addEventListener('click',()=>{
+ if(busy||loading)return;
+ if(pending.size){status.textContent=t('Save or discard rule edits before continuing.');return;}
+ load().then(()=>status.textContent=t('Refreshed.')).catch(e=>status.textContent=errorText(e,'Could not load rules'));
 });
-document.getElementById('passwords')!.addEventListener('submit',async e=>{
- e.preventDefault(); const form=e.target as HTMLFormElement;const changes:Record<string,string>={};
- for(const [k,v] of new FormData(form)) if(String(v).trim()) changes[k]=String(v);
- const success=await update(changes);document.getElementById('password-status')!.textContent=status.textContent;if(success)form.reset();
+rulesForm.addEventListener('submit',e=>{
+ e.preventDefault();if(busy||loading||!revision)return;
+ if(!rulesForm.reportValidity()||[...pending.values()].some(v=>!v.trim())){status.textContent=t('Enter a valid value.');return;}
+ if(!pending.size){status.textContent=t('No changes to save.');return;}
+ void update(Object.fromEntries(pending),status);
 });
-load().catch(e=>status.textContent=e.message);
+passwordsForm.addEventListener('submit',async e=>{
+ e.preventDefault();const target=document.getElementById('password-status')!;
+ if(pending.size){target.textContent=t('Save or discard rule edits before continuing.');return;}
+ const changes:Record<string,string>={};
+ for(const [k,v] of new FormData(passwordsForm))if(String(v).trim())changes[k]=String(v);
+ if(!Object.keys(changes).length){target.textContent=t('No changes to save.');return;}
+ if(await update(changes,target))passwordsForm.reset();
+});
+load().catch(e=>status.textContent=errorText(e,'Could not load rules'));
 const controlResult=document.getElementById('control-result')!;
 const buttons=[...document.querySelectorAll<HTMLButtonElement>('[data-action]')];
 let controlBusy=false;
 async function refreshStatus() {
  try {
   const res=await api('/api/status',{cache:'no-store'});
-  if(!res.ok) throw new Error('Supervisor unavailable');
+  if(!res.ok) throw new Error(t("Supervisor unavailable"));
   const data=await res.json();
-  document.getElementById('server-state')!.textContent=data.state==='ready'?'UDP listening':data.state;
+  document.getElementById('server-state')!.textContent=data.state==='ready'?t('UDP listening'):t(data.state);
   const chip=document.getElementById('server-state')!;chip.className='yu-chip '+(data.state==='ready'?'yu-chip-success':data.state==='stopped'?'':'yu-chip-warning');
   document.getElementById('world')!.textContent=data.world;
-  document.getElementById('mem')!.textContent=data.resources.memory_bytes===undefined?'Unavailable':(data.resources.memory_bytes/1048576).toFixed(1)+' MiB';
+  document.getElementById('mem')!.textContent=data.resources.memory_bytes===undefined?t("Unavailable"):(data.resources.memory_bytes/1048576) .toLocaleString(locale,{minimumFractionDigits:1,maximumFractionDigits:1})+' MiB';
   const secs=data.uptime_seconds;document.getElementById('uptime')!.textContent=secs>=3600?Math.floor(secs/3600)+'h '+Math.floor(secs%3600/60)+'m':Math.floor(secs/60)+'m '+secs%60+'s';
   document.getElementById('slots')!.textContent=String(data.max_connected);
-  document.getElementById('backup-state')!.textContent=data.state==='backing_up'?'Backup in progress…':data.state==='stopped'&&data.clean_stop?'Server stopped safely. Ready to back up.':'Stop the server from Overview before creating a backup.';
-  document.getElementById('latest-backup')!.textContent=data.last_archive||'No backup recorded in this session.';
+  document.getElementById('backup-state')!.textContent=data.state==='backing_up'?t("Backup in progress…"):data.state==='stopped'&&data.clean_stop?t("Server stopped safely. Ready to back up."):t("Stop the server from Overview before creating a backup.");
+  document.getElementById('latest-backup')!.textContent=data.last_archive||t("No backup recorded in this session.");
   const events=document.getElementById('events')!;events.replaceChildren();
-  for(const e of [...data.events].reverse()){const row=document.createElement('div');const label=document.createElement('strong');label.textContent=e.event.replaceAll('_',' ');const time=document.createElement('time');time.dateTime=e.at;time.textContent=new Date(e.at).toLocaleString();row.append(label,time);events.append(row);}
-  if(!data.events.length)events.textContent='No recent events.';
+  for(const e of [...data.events].reverse()){const row=document.createElement('div');const label=document.createElement('strong');label.textContent=locale==='pt-BR'?t(e.event):e.event.replaceAll('_',' ');const time=document.createElement('time');time.dateTime=e.at;time.textContent=new Date(e.at).toLocaleString(locale);row.append(label,time);events.append(row);}
+  if(!data.events.length)events.textContent=t("No recent events.");
   for(const b of buttons) b.disabled=controlBusy||!(b.dataset.action==='start'?data.state==='stopped':b.dataset.action==='backup'?data.state==='stopped'&&data.clean_stop:['ready','starting'].includes(data.state));
- } catch {document.getElementById('server-state')!.textContent='Supervisor unavailable';for(const b of buttons)b.disabled=true;}
+ } catch {document.getElementById('server-state')!.textContent=t("Supervisor unavailable");for(const b of buttons)b.disabled=true;}
 }
 for(const b of buttons)b.addEventListener('click',async()=>{
- const action=b.dataset.action!;
+ if(controlBusy)return;const action=b.dataset.action!;
  const dialog=document.getElementById('confirmation') as HTMLDialogElement;
- const label=action==='backup'?'Create backup':action[0].toUpperCase()+action.slice(1)+' server';
+ const label=action==='backup'?t('Create backup'):t(action[0].toUpperCase()+action.slice(1)+' server');
  document.getElementById('dialog-title')!.textContent=label;
- document.getElementById('dialog-description')!.textContent=({start:'Start the game using the current Compose settings.',stop:'Connected players will be disconnected. The server will save before stopping.',restart:'Connected players will be disconnected while the game saves and restarts.',backup:'Create a new archive of the stopped world.'} as Record<string,string>)[action];
+ document.getElementById('dialog-description')!.textContent=({start:t("Start the game using the current Compose settings."),stop:t("Connected players will be disconnected. The server will save before stopping."),restart:t("Connected players will be disconnected while the game saves and restarts."),backup:t("Create a new archive of the stopped world.")} as Record<string,string>)[action];
  const confirm=document.getElementById('dialog-confirm')!;confirm.textContent=label;confirm.className='yu-btn '+(['stop','restart'].includes(action)?'yu-btn-danger':'yu-btn-primary');
- dialog.returnValue='cancel';dialog.showModal();
+ if(dialog.open)return;dialog.returnValue='cancel';dialog.showModal();
  await new Promise<void>(resolve=>dialog.addEventListener('close',()=>resolve(),{once:true}));
  if(dialog.returnValue!=='confirm'||controlBusy)return;
  controlBusy=true;buttons.forEach(x=>x.disabled=true);
@@ -170,8 +265,8 @@ for(const b of buttons)b.addEventListener('click',async()=>{
   const res=await api('/api/control',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({action,confirm:true})});
   const data=await res.json();
   if(!res.ok)throw new Error(data.error||'Operation refused');
-  const result=action==='backup'?document.getElementById('backup-result')!:controlResult;result.textContent='Request accepted. Check server status for completion.';
- }catch(e){(action==='backup'?document.getElementById('backup-result')!:controlResult).textContent=e instanceof Error?e.message:'Operation failed';}
+  const result=action==='backup'?document.getElementById('backup-result')!:controlResult;result.textContent=t("Request accepted. Check server status for completion.");
+ }catch(e){(action==='backup'?document.getElementById('backup-result')!:controlResult).textContent=errorText(e,'Operation failed');}
  finally{controlBusy=false;await refreshStatus();}
 });
 void refreshStatus();setInterval(refreshStatus,5000);

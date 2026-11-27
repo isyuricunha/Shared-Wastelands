@@ -1,0 +1,439 @@
+{
+  "gp.gdm": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      4.0
+    ]
+  },
+  "gp.cod": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      4.0
+    ]
+  },
+  "gp.ht": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.25,
+      8.0
+    ]
+  },
+  "gp.bs": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      2.0
+    ]
+  },
+  "gp.rs": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      2.0
+    ]
+  },
+  "gp.ps": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      2.0
+    ]
+  },
+  "gp.nnm": {
+    "group": "difficulty",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      4.0
+    ]
+  },
+  "gp.bl": {
+    "group": "difficulty",
+    "kind": "boolean",
+    "default": null,
+    "suggested": "on",
+    "choices": [
+      {
+        "wire": "off",
+        "label": "off"
+      },
+      {
+        "wire": "on",
+        "label": "on"
+      }
+    ]
+  },
+  "gp.ep": {
+    "group": "difficulty",
+    "kind": "boolean",
+    "default": null,
+    "suggested": "off",
+    "choices": [
+      {
+        "wire": "off",
+        "label": "off"
+      },
+      {
+        "wire": "on",
+        "label": "on"
+      }
+    ]
+  },
+  "gt.pop": {
+    "group": "world",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      4.0
+    ]
+  },
+  "gt.squad": {
+    "group": "world",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.5,
+      3.0
+    ]
+  },
+  "gt.raidsize": {
+    "group": "world",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.25,
+      4.0
+    ]
+  },
+  "gt.raidfreq": {
+    "group": "world",
+    "kind": "number",
+    "default": null,
+    "suggested": "1",
+    "min": 0.01,
+    "max": 100,
+    "step": "any",
+    "gameRange": [
+      0.25,
+      3.0
+    ]
+  },
+  "gt.attacks": {
+    "group": "world",
+    "kind": "choice",
+    "default": null,
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "0",
+        "label": "Bombardment"
+      },
+      {
+        "wire": "1",
+        "label": "High"
+      },
+      {
+        "wire": "2",
+        "label": "Normal"
+      },
+      {
+        "wire": "3",
+        "label": "Fewer"
+      },
+      {
+        "wire": "4",
+        "label": "Rare"
+      },
+      {
+        "wire": "5",
+        "label": "Never"
+      }
+    ]
+  },
+  "gt.limbloss": {
+    "group": "world",
+    "kind": "choice",
+    "default": null,
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "0",
+        "label": "Never"
+      },
+      {
+        "wire": "1",
+        "label": "Rare"
+      },
+      {
+        "wire": "2",
+        "label": "Frequent"
+      },
+      {
+        "wire": "3",
+        "label": "3"
+      }
+    ]
+  },
+  "recruitmult": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Auto",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "auto",
+        "label": "Auto"
+      },
+      {
+        "wire": "1",
+        "label": "1"
+      },
+      {
+        "wire": "2",
+        "label": "2"
+      },
+      {
+        "wire": "3",
+        "label": "3"
+      },
+      {
+        "wire": "4",
+        "label": "4"
+      }
+    ]
+  },
+  "basepolicy": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Everyone",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "shared",
+        "label": "Everyone"
+      },
+      {
+        "wire": "owner",
+        "label": "Owner only"
+      },
+      {
+        "wire": "locked",
+        "label": "Locked"
+      }
+    ]
+  },
+  "timemode": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Slowest wins",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "fixed",
+        "label": "Admin only"
+      },
+      {
+        "wire": "consensus",
+        "label": "Slowest wins"
+      },
+      {
+        "wire": "vote",
+        "label": "Everyone agrees"
+      },
+      {
+        "wire": "locked",
+        "label": "Normal speed only"
+      }
+    ]
+  },
+  "menupause": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Keep running",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "run",
+        "label": "Keep running"
+      },
+      {
+        "wire": "pause",
+        "label": "Pause everyone"
+      }
+    ]
+  },
+  "profilecap": {
+    "group": "coop",
+    "kind": "number",
+    "default": "3",
+    "suggested": null,
+    "min": 1,
+    "max": 16,
+    "step": 1
+  },
+  "resurrect": {
+    "group": "coop",
+    "kind": "boolean",
+    "default": "off",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "off",
+        "label": "off"
+      },
+      {
+        "wire": "on",
+        "label": "on"
+      }
+    ]
+  },
+  "resurrectfee": {
+    "group": "coop",
+    "kind": "number",
+    "default": "1000",
+    "suggested": null,
+    "min": 0,
+    "max": 2147483647,
+    "step": 1
+  },
+  "resurrectgrowth": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Steep",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "steady",
+        "label": "Steady"
+      },
+      {
+        "wire": "steep",
+        "label": "Steep"
+      }
+    ]
+  },
+  "spimport": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Allowed for everyone",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "all",
+        "label": "Allowed for everyone"
+      },
+      {
+        "wire": "owner",
+        "label": "Owner and admins only"
+      },
+      {
+        "wire": "off",
+        "label": "Not allowed"
+      }
+    ]
+  },
+  "spimportmoney": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Yes",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "yes",
+        "label": "Yes"
+      },
+      {
+        "wire": "no",
+        "label": "No"
+      }
+    ]
+  },
+  "spimportresearch": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Yes",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "yes",
+        "label": "Yes"
+      },
+      {
+        "wire": "no",
+        "label": "No"
+      }
+    ]
+  },
+  "modcheck": {
+    "group": "mods",
+    "kind": "choice",
+    "default": "Accepted",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "accepted",
+        "label": "Accepted"
+      },
+      {
+        "wire": "rejected",
+        "label": "Rejected"
+      }
+    ]
+  }
+}

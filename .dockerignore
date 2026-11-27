@@ -31,3 +31,5 @@ docker/*
 !docker/tests/enet-probe.c
 
 !docker/world_backup.py
+
+!docker/rules-schema.json

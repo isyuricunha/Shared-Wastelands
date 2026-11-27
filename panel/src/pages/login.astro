@@ -22,10 +22,12 @@ import '../yutheme.css';
  </form>
  <div class="note"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Private server administration</div>
 </section>
-<footer>Shared Wastelands · Dedicated server</footer>
+<footer><button type="button" id="language" class="yu-btn yu-btn-outline">Language</button><p>Shared Wastelands · Dedicated server</p></footer>
 </main>
 <script>
 import { mountStarfieldDepth } from '../starfield-depth';
+import {t, initLocale, locale, errorText, ruleText, countText} from '../i18n';
+initLocale();
 const layer=document.getElementById('starfield')!;
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches) mountStarfieldDepth(layer);
 const form=document.getElementById('login') as HTMLFormElement;
@@ -35,17 +37,17 @@ const submit=document.getElementById('submit') as HTMLButtonElement;
 const message=document.getElementById('message')!;
 reveal.addEventListener('click',()=>{
  const visible=password.type==='password';password.type=visible?'text':'password';
- reveal.textContent=visible?'Hide':'Show';reveal.setAttribute('aria-pressed',String(visible));reveal.setAttribute('aria-label',visible?'Hide password':'Show password');
+ reveal.textContent=visible?t("Hide"):t("Show");reveal.setAttribute('aria-pressed',String(visible));reveal.setAttribute('aria-label',visible?t("Hide password"):t("Show password"));
 });
 form.addEventListener('submit',async(e)=>{
- e.preventDefault();if(submit.disabled)return;submit.disabled=true;message.textContent='';password.removeAttribute('aria-invalid');submit.textContent='Signing in…';
+ e.preventDefault();if(submit.disabled)return;submit.disabled=true;message.textContent='';password.removeAttribute('aria-invalid');submit.textContent=t("Signing in…");
  try{
   const values=new FormData(form);
   const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json','X-SW-Panel':'1'},body:JSON.stringify({username:values.get('username'),password:values.get('password')})});
   if(!res.ok){const data=await res.json();throw new Error(data.error||'Sign in failed');}
   window.location.replace('/');
- }catch(e){message.textContent=e instanceof Error?e.message:'Unable to connect. Try again.';password.setAttribute('aria-invalid','true');password.focus();}
- finally{submit.disabled=false;submit.textContent='Sign in →';}
+ }catch(e){message.textContent=errorText(e,'Unable to connect. Try again.');password.setAttribute('aria-invalid','true');password.focus();}
+ finally{submit.disabled=false;submit.textContent=t("Sign in →");}
 });
 </script>
 <style is:global>

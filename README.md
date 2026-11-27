@@ -67,6 +67,8 @@ Status shows lifecycle state, uptime, container memory, configured slots and rec
 
 The panel can start, stop, restart, edit gameplay rules and passwords, and request a backup after a clean stop. No raw player list, mod installation, bans, whitelist, in-game permissions, map editor, or remote restore is exposed: those functions require a separately validated upstream administrative interface. Use the game client for supported native administration. The panel does not claim to implement these functions.
 
+The panel supports English and Brazilian Portuguese, including rule labels and messages. Its typed rule editor distinguishes saved values, upstream defaults and host-inherited settings. Missing rules are not written simply by viewing the page. Suggested host values are not live game measurements.
+
 ## Backup and restore
 
 Use the panel to stop the game, wait for the clean stop indication, then request a backup. Start the game again once the archive is complete. Backups live in `/data/backups` inside the persistent data volume and contain sensitive world information. Backups are not automatically pruned; keep one verified recent archive plus an independent copy where possible. Remove older archives manually only after verifying the new copy.

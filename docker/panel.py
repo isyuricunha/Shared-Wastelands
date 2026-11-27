@@ -23,6 +23,17 @@ if not password or password == "change-me-before-use" or (len(password) < 12 and
     raise SystemExit("Set a non-default PANEL_PASSWORD of at least 12 characters")
 static = Path("/opt/shared-wastelands/panel")
 secure_cookie = os.environ.get("PANEL_SECURE_COOKIE", "0") == "1"
+rules_schema = json.loads(Path("/opt/shared-wastelands/rules-schema.json").read_text())
+def rules_snapshot():
+    data = control("rules_read")
+    for row in data["rules"]:
+        spec = rules_schema[row["key"]]
+        raw = row["value"]
+        row.update(spec)
+        row["source"] = "file" if raw else "server-default" if spec["default"] is not None else "client"
+        row["effective"] = raw or spec["default"]
+    return data
+
 cookie_name = "sw_session"
 session_ttl = 8 * 60 * 60
 sessions = {}
@@ -104,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             except (OSError,ValueError):self.response(503,{"error":"Supervisor unavailable"})
             return
         if path == "/api/rules":
-            try:self.response(200,control("rules_read"))
+            try:self.response(200,rules_snapshot())
             except (OSError,ValueError):self.response(409,{"error":"World rules unavailable or changing; retry"})
             return
         if path == "/":path="/index.html"
