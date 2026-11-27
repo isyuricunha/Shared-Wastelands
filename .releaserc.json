@@ -12,7 +12,8 @@
       {
         "successComment": false,
         "failComment": false,
-        "releasedLabels": false
+        "releasedLabels": false,
+        "releaseNameTemplate": "<%= nextRelease.gitTag %>"
       }
     ]
   ]
