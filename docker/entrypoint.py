@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone
 from world_config import apply_rules, RulesEditor
 from world_backup import create_backup, world_lock
+from world_mods import ModsEditor, MAX_MESSAGE
 
 os.umask(0o077)
 runtime = Path("/home/sw/.runtime")
@@ -54,6 +55,7 @@ listener = None
 sockpath = Path("/control/server.sock")
 ipc = os.environ.get("PANEL_CONTROL", "0") == "1"
 editor = RulesEditor(world, name)
+mods = ModsEditor(world)
 backup_thread = None
 backup_result = None
 last_archive = None
@@ -121,6 +123,14 @@ def dispatch(data):
         return status()
     if shutdown:
         raise ValueError("Supervisor is shutting down")
+    if action == "mods_read":
+        return mods.read()
+    if action == "mods_write":
+        if state != "stopped" or not clean:
+            raise ValueError("Stop the server safely before editing mods")
+        result=mods.update(data.get("revision"),data.get("changes"))
+        event("world_mods_updated")
+        return result
     if action == "rules_read":
         return editor.read()
     if action == "rules_write" and state in ("ready", "stopped"):
@@ -152,8 +162,8 @@ def handle_ipc():
         conn.settimeout(1)
         try:
             with conn.makefile("rb") as src:
-                raw = src.readline(32768)
-            if len(raw) >= 32768 or not raw.endswith(b"\n"):
+                raw = src.readline(MAX_MESSAGE+1)
+            if len(raw) > MAX_MESSAGE or not raw.endswith(b"\n"):
                 raise ValueError("Invalid request")
             data = json.loads(raw)
             if not isinstance(data, dict) or set(data)-{"action","revision","changes"} or not isinstance(data.get("action"), str):
@@ -165,7 +175,7 @@ def handle_ipc():
             reply = {"ok": False, "error": "Server operation failed"}
             event("operation_failed")
         try:
-            conn.sendall(json.dumps(reply).encode()+b"\n")
+            conn.sendall(json.dumps(reply,ensure_ascii=False).encode()+b"\n")
         except OSError:
             pass
 

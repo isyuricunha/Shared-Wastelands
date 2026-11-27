@@ -33,7 +33,7 @@ COPY docker/vendor/SharedWastelandsServer.exe /opt/shared-wastelands/
 RUN echo "$SERVER_SHA256  /opt/shared-wastelands/SharedWastelandsServer.exe" | sha256sum -c -
 COPY LICENSE /opt/shared-wastelands/LICENSE
 COPY src/coop-plugin/third_party/enet/LICENSE /opt/shared-wastelands/ENet-LICENSE
-COPY docker/entrypoint.py docker/world_config.py docker/panel.py docker/world_backup.py docker/rules-schema.json /opt/shared-wastelands/
+COPY docker/entrypoint.py docker/world_config.py docker/panel.py docker/world_backup.py docker/world_mods.py docker/rules-schema.json /opt/shared-wastelands/
 COPY --from=rules-builder /rules-config /enet-probe /opt/shared-wastelands/
 COPY --from=panel-builder /panel/dist /opt/shared-wastelands/panel
 ENV WINEPREFIX=/home/sw/.wine WINEARCH=win64 WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml= SERVER_PORT=27016 WORLD_NAME=default MAX_CONNECTED=16 PYTHONUNBUFFERED=1

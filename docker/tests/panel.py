@@ -73,6 +73,7 @@ try:
     assert request("/api/rules",authenticated=False)[0]==401
     code,html=request("/")
     assert code==200 and b"Shared Wastelands" in html
+    assert all(k in html for k in [b'id="mods-view"',b'id="docs-view"',b'id="docs-mods"',b'id="mod-confirm"'])
     for asset in re.findall(rb'(?:src|href)="(/_astro/[^"]+)"',html):
         assert request(asset.decode())[0]==200
     assert request("/../docker/panel.py")[0]==404
@@ -120,6 +121,17 @@ try:
     def action(act,confirmed=True):
         return request("/api/control",{"action":act,"confirm":confirmed})[0]
     wait_for(lambda:state()["state"]=="ready")
+    assert request("/api/mods",authenticated=False)[0]==401
+    code,body=request("/api/mods");assert code==200
+    initial=json.loads(body)
+    assert initial["known"] is False and initial["exists"] is False and initial["active"]==[]
+    # Synthetic fingerprints test the exact file format; they are not real game mods.
+    sample={"known":True,"active":["ExampleA.mod|1|12345678","ExampleB.mod|2|abcdef01"],"plugins":["z.dll|abcdef02","a.dll|12345679"]}
+    def modchange(changes,rev,confirm=True,origin=True):
+        return request("/api/mods",{"revision":rev,"changes":changes,"confirm":confirm},origin=origin)
+    assert modchange(sample,initial["revision"],confirm=False)[0]==400
+    assert modchange(sample,initial["revision"],origin=False)[0]==403
+    assert modchange(sample,initial["revision"])[0]==409
     assert action("stop",False)==400
     assert action("arbitrary")==400
     assert action("backup")==409
@@ -127,6 +139,27 @@ try:
     wait_for(lambda:state()["state"]=="ready" and sum(e["event"]=="server_starting" for e in state()["events"])>=2)
     assert action("stop")==200
     wait_for(lambda:state()["state"]=="stopped" and state()["clean_stop"])
+    assert modchange({"known":True,"active":["bad|1|NOTACRC"],"plugins":[]},initial["revision"])[0]==400
+    assert modchange({"known":True,"active":["a|1|00000000","a|2|00000001"],"plugins":[]},initial["revision"])[0]==400
+    assert modchange({"known":False,"active":sample["active"],"plugins":[]},initial["revision"])[0]==400
+    assert modchange({"known":True,"active":[],"plugins":["../bad.dll|00000000"]},initial["revision"])[0]==400
+    assert modchange(sample,"invalid")[0]==409
+    code,body=modchange({"known":True,"active":[],"plugins":[]},initial["revision"]);assert code==200
+    empty=json.loads(body);assert empty["known"] is True and not empty["active"]
+    code,body=modchange({"known":False,"active":[],"plugins":[]},empty["revision"]);assert code==200
+    unset=json.loads(body);assert unset["known"] is False
+    code,body=modchange(sample,unset["revision"]);assert code==200
+    registered=json.loads(body)
+    assert registered["active"]==sample["active"] and registered["plugins"]==sorted(sample["plugins"])
+    assert modchange(sample,unset["revision"])[0]==409
+    sample["active"].reverse()
+    code,body=modchange(sample,registered["revision"]);assert code==200
+    reordered=json.loads(body);assert reordered["active"]==sample["active"]
+    stored=docker("exec",game,"cat","/data/worlds/default/mods.txt")
+    assert stored.index("a=ExampleB.mod")<stored.index("a=ExampleA.mod")
+    assert stored.index("p=a.dll")<stored.index("p=z.dll")
+    assert "hash=" in stored
+    print("Mod list: authorization, safe stop, validation, empty/unset distinction, stale revision and ordered persistence: PASS")
     assert action("backup")==200
     wait_for(lambda:state()["state"]=="stopped" and state()["last_archive"])
     archive=state()["last_archive"]
@@ -139,6 +172,7 @@ try:
     docker("run","-d","--name",recovered,"--init","-v",restored+":/data",image)
     wait_for(lambda:docker("exec",recovered,"/opt/shared-wastelands/enet-probe","127.0.0.1","27016") is not None)
     assert docker("exec",recovered,"sha256sum","/data/worlds/default/world.txt").split()[0]==identity
+    assert docker("exec",recovered,"cat","/data/worlds/default/mods.txt")==stored
     docker("stop","-t","100",recovered)
     assert docker("inspect","-f","{{.State.ExitCode}}",recovered)=="0"
     assert action("start")==200

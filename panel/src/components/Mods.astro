@@ -1,0 +1,32 @@
+
+<section id="mods-view" class="view" hidden aria-labelledby="mods-heading">
+<header class="page-heading"><div><p class="eyebrow">Configuration</p><h1 id="mods-heading">Mods</h1><p class="muted">Manage the world’s mod compatibility list, not server-side installations.</p></div><button id="mods-reload" class="yu-btn yu-btn-outline" type="button">Reload mod list</button></header>
+<section class="surface">
+ <h2>How to register mods</h2>
+ <p>Activate the mods in the Kenshi launcher, join as an administrator or owner, then open Game Options → Mods → Use My Mods for This World.</p>
+ <p class="muted">The game supplies the real mod names, versions, checksums and load order. Workshop IDs alone are not enough. The server does not download or install gameplay mods.</p>
+ <a href="#docs-mods">Read the mod management guide</a>
+</section>
+<section class="surface" aria-labelledby="mod-policy-heading">
+ <h2 id="mod-policy-heading">Compatibility policy</h2>
+ <p>Accepted allows differences with a warning. Rejected refuses incompatible new connections, subject to upstream administrator and unreadable-file exceptions. A change never disconnects existing players.</p>
+ <a href="#rules-view" id="mod-policy-link">Edit compatibility policy in World rules</a>
+</section>
+<section class="surface">
+ <div class="section-head"><div><h2>World mod list</h2><p id="mod-summary" role="status">Loading mod list…</p></div><span id="mod-list-state" class="yu-chip"></span></div>
+ <p class="muted" id="mod-edit-state">Stop the server safely before editing mods</p>
+ <label for="mod-known">List status</label>
+ <select id="mod-known" class="yu-input" disabled><option value="false">No list (no compatibility checks)</option><option value="true">Registered list (including an empty list)</option></select>
+ <details class="mod-help"><summary>What does an empty list mean?</summary><p>No list disables comparisons. A registered empty list means the world expects no mods or plugin DLLs. These states are different.</p></details>
+ <div class="actions mod-tools"><button id="mod-import-btn" class="yu-btn yu-btn-outline" type="button" disabled>Import mods.txt</button><input id="mod-import" type="file" accept=".txt,text/plain" hidden/><button id="mod-export" class="yu-btn yu-btn-outline" type="button" disabled>Export mods.txt</button><button id="mod-discard" class="yu-btn yu-btn-outline" type="button" disabled>Discard edits</button></div>
+ <p class="muted">Import replaces the draft only. Saving requires confirmation and a cleanly stopped server.</p>
+ <h3>Active mods — load order</h3><div id="mod-active" class="mod-rows"></div>
+ <details><summary>Add a mod</summary><form id="mod-add" class="mod-add"><label>Mod name<input name="name" class="yu-input" required maxlength="480"/></label><label>Version<input name="version" class="yu-input" required pattern="-?[0-9]+" inputmode="numeric"/></label><label>Checksum<input name="crc" class="yu-input" required pattern="[0-9a-f]{8}" placeholder="00000000" maxlength="8"/></label><button class="yu-btn yu-btn-outline" type="submit">Add mod</button></form></details>
+ <h3>Plugin DLLs</h3><div id="mod-plugins" class="mod-rows"></div>
+ <details><summary>Add a plugin</summary><form id="plugin-add" class="mod-add"><label>Plugin file name<input name="name" class="yu-input" required maxlength="480" placeholder="example.dll"/></label><label>Checksum<input name="crc" class="yu-input" required pattern="[0-9a-f]{8}" placeholder="00000000" maxlength="8"/></label><button class="yu-btn yu-btn-outline" type="submit">Add plugin</button></form></details>
+ <details class="mod-help"><summary>Where do I get checksums?</summary><p>Use a list exported from this mod or recorded by the game. The upstream fingerprint includes the file size in the CRC32 calculation; a generic checksum tool may produce the wrong value. Never guess a version or checksum.</p></details>
+ <div class="form-footer"><span id="mod-dirty" class="muted">No unsaved changes</span><button id="mod-save" class="yu-btn yu-btn-primary" type="button" disabled>Save mod list</button></div>
+ <p id="mod-message" role="status"></p>
+</section>
+</section>
+<dialog id="mod-confirm" aria-labelledby="mod-confirm-title"><form method="dialog"><h2 id="mod-confirm-title">Replace world mod list?</h2><p>This changes which clients can join. It does not install or remove game files. Make a backup first.</p><div class="actions"><button class="yu-btn yu-btn-outline" value="cancel" autofocus>Cancel</button><button class="yu-btn yu-btn-primary" value="confirm">Save mod list</button></div></form></dialog>

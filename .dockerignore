@@ -33,3 +33,5 @@ docker/*
 !docker/world_backup.py
 
 !docker/rules-schema.json
+
+!docker/world_mods.py

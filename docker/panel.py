@@ -13,6 +13,7 @@ import threading
 from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
+from world_mods import MAX_MESSAGE
 
 os.umask(0o077)
 name = os.environ.get("WORLD_NAME", "default")
@@ -57,7 +58,8 @@ def control(action, **fields):
         conn.connect("/control/server.sock")
         conn.sendall(json.dumps({"action":action,**fields}).encode()+b"\n")
         with conn.makefile("rb") as src:
-            raw=src.readline(65536)
+            raw=src.readline(MAX_MESSAGE+1)
+    if len(raw)>MAX_MESSAGE:raise ValueError("Mod list is too large")
     result=json.loads(raw)
     if not result.get("ok"):
         raise ValueError(result.get("error","Operation refused"))
@@ -114,6 +116,11 @@ class Handler(BaseHTTPRequestHandler):
             try:self.response(200,control("status"))
             except (OSError,ValueError):self.response(503,{"error":"Supervisor unavailable"})
             return
+        if path == "/api/mods":
+            try:self.response(200,control("mods_read"))
+            except ValueError as e:self.response(409,{"error":str(e)})
+            except OSError:self.response(503,{"error":"Supervisor unavailable"})
+            return
         if path == "/api/rules":
             try:self.response(200,rules_snapshot())
             except (OSError,ValueError):self.response(409,{"error":"World rules unavailable or changing; retry"})
@@ -124,14 +131,14 @@ class Handler(BaseHTTPRequestHandler):
             self.response(404,{"error":"Not found"});return
         self.send(200,target.read_bytes(),mimetypes.guess_type(target)[0] or "application/octet-stream")
     def do_POST(self):
-        if self.path not in ("/api/login","/api/logout","/api/rules","/api/control"):
+        if self.path not in ("/api/login","/api/logout","/api/rules","/api/control","/api/mods"):
             self.response(404,{"error":"Not found"});return
         host=self.headers.get("Host","")
         if self.headers.get("Origin") not in ("http://"+host,"https://"+host) or self.headers.get("X-SW-Panel")!="1" or self.headers.get_content_type()!="application/json":
             self.response(403,{"error":"Cross-origin request denied"});return
         try:
             length=int(self.headers.get("Content-Length","0"))
-            if not 1<=length<=16384:raise ValueError()
+            if not 1<=length<=(MAX_MESSAGE if self.path=="/api/mods" else 16384):raise ValueError()
             data=json.loads(self.rfile.read(length))
             if not isinstance(data,dict):raise ValueError("Invalid request")
             if self.path == "/api/login":
@@ -164,6 +171,15 @@ class Handler(BaseHTTPRequestHandler):
                 with session_lock:
                     sessions.pop(self.token(),None)
                 self.send(200,b'{"ok":true}',extra={"Set-Cookie":cookie_header("",0)})
+                return
+            if self.path == "/api/mods":
+                if data.get("confirm") is not True:
+                    self.response(400,{"error":"Explicit confirmation required"});return
+                try:self.response(200,control("mods_write",revision=data.get("revision"),changes=data.get("changes")))
+                except ValueError as e:
+                    msg=str(e)
+                    self.response(409 if msg.startswith(("Mod list changed","Stop the server","Existing mods.txt")) else 400,{"error":msg})
+                except OSError:self.response(503,{"error":"Supervisor unavailable"})
                 return
             if self.path == "/api/control":
                 action=data.get("action")

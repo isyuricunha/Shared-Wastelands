@@ -1,0 +1,78 @@
+---
+const sections = [
+  {
+    "id": "install",
+    "title": "Installation",
+    "paragraphs": [
+      "This server runs the original Shared Wastelands 0.4.5 executable through Wine on Linux AMD64. ARM64 is not supported. A matching Kenshi installation and Shared Wastelands client are required on each player’s PC.",
+      "Install Docker Engine and Compose v2. Copy the ready-to-use Compose from the repository, change the host bind to your VPN or approved public address, and run docker compose up -d. A local-only bind cannot be reached from other computers.",
+      "The web panel is optional. Set a strong panel password in Compose and start with the panel profile. Use an encrypted VPN or HTTPS; do not publish the administration port on the public Internet over plain HTTP."
+    ]
+  },
+  {
+    "id": "connect",
+    "title": "Connect to the world",
+    "paragraphs": [
+      "Install the matching mod from its official Steam Workshop or upstream release. Launch Kenshi with the mod enabled. Use its multiplayer interface to join the server IP and UDP port 27016 (or the host port configured in Compose).",
+      "The game runs a distributed simulation; the dedicated server stores the persistent world and coordinates clients. Some game settings originate from the host game. An ENet healthcheck does not prove that an actual game client can log in."
+    ]
+  },
+  {
+    "id": "rules",
+    "title": "World rules",
+    "paragraphs": [
+      "Open World rules to review difficulty, population, multiplayer and mod compatibility settings. Configured values are stored in rules.txt; server defaults apply when no override exists. Client-inherited settings may show a suggested value, not a confirmed live value.",
+      "Edit only what you need and save. Numeric limits follow the upstream validator. Applying a default writes it explicitly; it does not remove the stored rule. Explicit WORLD_RULES in Compose are reapplied every time the game starts.",
+      "The game may take a short time to reload changed rules. Do not edit the same setting concurrently in the game and panel. A revision conflict requires reloading and reviewing changes."
+    ]
+  },
+  {
+    "id": "mods",
+    "title": "Manage mods",
+    "paragraphs": [
+      "Recommended: activate your desired mods in the Kenshi launcher, join as a verified administrator or owner, then select Game Options → Mods → Use My Mods for This World. This copies the client’s exact fingerprint list to the world.",
+      "Open Mods to see the registered list. Export mods.txt to preserve a copy. To edit or import, stop the server gracefully from Overview, make a backup, then add, remove or reorder entries and confirm Save mod list. Start the server again afterward.",
+      "A mod row contains name|version|crc; a plugin row contains lowercase dll|crc. Active mod order matters; plugin names are sorted. The mod uses a file-size-prefixed CRC32 and exact versions. Do not fabricate hashes or paste Workshop IDs in their place.",
+      "No list is not the same as an empty registered list. No list disables comparisons. A registered empty list expects no mods or plugins. Accepted warns on mismatches; Rejected refuses incompatible new connections, with upstream exceptions for unreadable files and authorized administrators. Existing connections are not disconnected.",
+      "The server never installs these mods. Every player installs the actual files on their game client. Exported files describe compatibility only, not a modpack or an installer."
+    ]
+  },
+  {
+    "id": "access",
+    "title": "Access and security",
+    "paragraphs": [
+      "The panel login is separate from the world, administrator and owner passwords used by the game. Use the Access page to update game passwords. Existing passwords are never displayed. Empty inputs preserve the current values.",
+      "Use a trusted private network or HTTPS. Set PANEL_SECURE_COOKIE to 1 for HTTPS and never enable weak-password testing on an exposed service. The panel has no Docker socket, host shell or direct world data access."
+    ]
+  },
+  {
+    "id": "backup",
+    "title": "Backups and recovery",
+    "paragraphs": [
+      "Stop the game from Overview and wait for the safe-stop status. Open Backups and create an archive. Wait until the operation completes before starting the game again.",
+      "Keep an independent copy of your world archive in a secure location. Archives contain private world data and credentials. The offline restore helper only accepts a new world name; it never overwrites an existing world. See the repository for exact commands."
+    ]
+  },
+  {
+    "id": "updates",
+    "title": "Updates and troubleshooting",
+    "paragraphs": [
+      "Before updating, stop safely, back up the world and retain the current image digest and Compose. Pull a versioned image, start and verify health and actual game-client compatibility. Roll back the image and restore into a new world if needed.",
+      "If players cannot connect, check the VPN or public bind, UDP forwarding, firewall, mod version and mod compatibility policy. If the panel is unavailable, check the separate TCP port and its password. Activity shows sanitized supervisor events; raw game logs may contain private data.",
+      "Use docker compose ps and docker compose logs --tail=100 kenshi for diagnostics. Never use docker compose down -v unless you intend to delete the persistent volumes."
+    ]
+  }
+];
+---
+<section id="docs-view" class="view" hidden aria-labelledby="docs-heading">
+<header class="page-heading"><div><p class="eyebrow">Documentation</p><h1 id="docs-heading">Server guide</h1><p class="muted">Installation, administration, mods and recovery — all in one place.</p></div></header>
+<div class="surface docs-toc"><h2>On this page</h2><nav aria-label="Documentation">{sections.map(s=><a href={'#docs-'+s.id}>{s.title}</a>)}</nav></div>
+{sections.map(s=><article id={'docs-'+s.id} class="surface doc-article" tabindex="-1"><h2>{s.title}</h2>{s.paragraphs.map(p=><p>{p}</p>)}{s.id==='mods'&&<a href="#mods-view">Open Mods</a>}{s.id==='rules'&&<a href="#rules-view">Open World rules</a>}</article>)}
+<section class="surface doc-article" id="docs-resources" tabindex="-1"><h2>Official resources</h2><div class="docs-links">
+<a href="https://github.com/isyuricunha/Shared-Wastelands#quick-start" target="_blank" rel="noopener noreferrer">Ready-to-use Compose</a>
+<a href="https://github.com/isyuricunha/Shared-Wastelands" target="_blank" rel="noopener noreferrer">Full repository guide</a>
+<a href="https://github.com/Melaus123/Shared-Wastelands" target="_blank" rel="noopener noreferrer">Original Shared Wastelands project</a>
+<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=3812821104" target="_blank" rel="noopener noreferrer">Steam Workshop mod</a>
+<a href="https://docs.docker.com/compose/" target="_blank" rel="noopener noreferrer">Docker Compose documentation</a>
+</div></section>
+</section>

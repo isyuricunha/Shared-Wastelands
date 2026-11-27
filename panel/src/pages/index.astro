@@ -1,11 +1,15 @@
 ---
 import '../yutheme.css';
 import '../panel.css';
+import Mods from '../components/Mods.astro';
+import Documentation from '../components/Documentation.astro';
 const nav = [
  {id:'overview',label:'Overview',icon:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'},
  {id:'rules-view',label:'World rules',icon:'M4 6h16 M4 12h16 M4 18h16 M8 3v6 M16 9v6 M10 15v6'},
  {id:'access',label:'Access',icon:'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4'},
  {id:'backups',label:'Backups',icon:'M3 7h18v14H3z M2 3h20v4H2z M9 12h6'},
+ {id:'mods-view',label:'Mods',icon:'M4 4h16v16H4z M9 4v16 M4 9h16'},
+ {id:'docs-view',label:'Documentation',icon:'M4 3h7a2 2 0 0 1 2 2v16a3 3 0 0 0-3-2H4z M13 5a2 2 0 0 1 2-2h5v16h-5a2 2 0 0 0-2 2'},
  {id:'activity',label:'Activity',icon:'M3 12h4l3-7 4 14 3-7h4'},
 ];
 ---
@@ -38,6 +42,8 @@ const nav = [
  <section id="access" class="view" hidden aria-labelledby="access-heading"><header class="page-heading"><div><p class="eyebrow">Security</p><h1 id="access-heading">Access</h1><p class="muted">Manage credentials used by the game.</p></div></header><div class="surface"><div class="section-head"><div><h2>World passwords</h2><p>Passwords are never displayed. Leave a field empty to keep its current value.</p></div></div><form id="passwords"><label>World password<input class="yu-input" type="password" name="world password" autocomplete="new-password"/></label><label>Administrator password<input class="yu-input" type="password" name="admin password" autocomplete="new-password"/></label><label>Owner password<input class="yu-input" type="password" name="owner password" autocomplete="new-password"/></label><p class="muted">To clear a password, set an explicit empty value in Compose.</p><button class="yu-btn yu-btn-primary" type="submit">Update passwords</button></form><p id="password-status" role="status"></p></div></section>
  <section id="backups" class="view" hidden aria-labelledby="backup-heading"><header class="page-heading"><div><p class="eyebrow">Data protection</p><h1 id="backup-heading">Backups</h1><p class="muted">Preserve your world before updates or changes.</p></div></header><div class="surface"><div class="section-head"><div><h2>Create a world backup</h2><p>Stop the server cleanly first. Backups include sensitive world data; store a separate copy securely.</p></div></div><p id="backup-state" class="muted">Checking availability…</p><button class="yu-btn yu-btn-primary" data-action="backup" disabled>Create backup</button><p id="backup-result" role="status"></p><hr/><h2>Latest backup</h2><p id="latest-backup" class="mono muted">No backup recorded in this session.</p><p class="muted">Restore to a new world using the offline helper. This panel cannot overwrite an existing world.</p></div></section>
  <section id="activity" class="view" hidden aria-labelledby="activity-heading"><header class="page-heading"><div><p class="eyebrow">Diagnostics</p><h1 id="activity-heading">Activity</h1><p class="muted">Recent sanitized supervisor events, not raw game logs.</p></div></header><section class="surface"><h2>Event history</h2><div id="events" class="events" aria-live="off">Waiting for server…</div></section></section>
+ <Mods/>
+ <Documentation/>
  <footer>Shared Wastelands · <a href="https://github.com/isyuricunha/Shared-Wastelands">Source</a> · <a href="/license-yutheme.txt">License</a></footer>
 </main>
 </div>
@@ -45,6 +51,7 @@ const nav = [
 <script>
 import { mountStarfieldDepth } from '../starfield-depth';
 import {t, initLocale, locale, errorText, ruleText, countText} from '../i18n';
+import {initMods,updateModStatus} from '../mods';
 const layer = document.getElementById('starfield')!;
 let enabled = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 let dispose = enabled ? mountStarfieldDepth(layer) : ()=>{};
@@ -67,10 +74,10 @@ document.getElementById('logout')!.addEventListener('click',async()=>{
 const views=[...document.querySelectorAll<HTMLElement>('.view')];
 const links=[...document.querySelectorAll<HTMLAnchorElement>('[data-view]')];
 function navigate(focus=false){
- const id=location.hash.slice(1);const active=views.find(v=>v.id===id)||views[0];
+ const id=location.hash.slice(1);const docAnchor=id.startsWith('docs-')&&id!=='docs-view'?document.getElementById(id):null;const active=views.find(v=>v.id===(docAnchor?'docs-view':id))||views[0];
  views.forEach(v=>v.hidden=v!==active);
  links.forEach(a=>a.dataset.view===active.id?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- if(focus){const h=active.querySelector('h1');h?.setAttribute('tabindex','-1');h?.focus();window.scrollTo(0,0);}
+ if(docAnchor){requestAnimationFrame(()=>{docAnchor.focus({preventScroll:true});docAnchor.scrollIntoView({block:'start'});});}else if(focus){const h=active.querySelector('h1');h?.setAttribute('tabindex','-1');h?.focus();window.scrollTo(0,0);}
 }
 window.addEventListener('hashchange',()=>navigate(true));navigate();
 const fields = document.getElementById('fields')!;
@@ -88,13 +95,14 @@ let busy=false;
 let loading=false;
 function passwordDirty(){return [...passwordsForm.querySelectorAll<HTMLInputElement>('input')].some(i=>i.value.length>0);}
 initLocale(()=>{
- if(pending.size||passwordDirty()||busy||loading){
+ if(pending.size||passwordDirty()||busy||loading||document.getElementById('mods-view')?.dataset.dirty==='true'){
   document.getElementById('language-status')!.textContent=t('Save or discard rule edits before continuing.');
   return false;
  }
  return true;
 });
-window.addEventListener('beforeunload',e=>{if(pending.size||passwordDirty()||busy){e.preventDefault();e.returnValue='';}});
+initMods();
+window.addEventListener('beforeunload',e=>{if(pending.size||passwordDirty()||busy||document.getElementById('mods-view')?.dataset.dirty==='true'){e.preventDefault();e.returnValue='';}});
 function updateDirty(){
  const n=pending.size;
  document.getElementById('dirty')!.textContent=n?countText(n,'dirty'):t('No unsaved changes');
@@ -136,6 +144,7 @@ function renderRules(){
   const name=document.createElement('label');name.id='label-'+rule.key;
   const [label,note]=ruleText(rule.key,rule.label,rule.note);name.textContent=label;
   const hint=document.createElement('small');hint.id='hint-'+rule.key;hint.textContent=note;
+  const help=document.createElement('details');help.className='rule-help';const summary=document.createElement('summary');summary.textContent=t('About this setting');const content=document.createElement('p');content.textContent=rule.source==='client'?t('The host game supplies this value. A suggestion is not a confirmed live setting.'):t('Only edited values are saved. Existing settings stay unchanged.');const guide=document.createElement('a');guide.href='#docs-rules';guide.textContent=t('Read the world rules guide');help.append(summary,content,guide);
   const source=document.createElement('span');source.className='rule-origin yu-chip';
   source.textContent=t(rule.source==='file'?'Configured':rule.source==='server-default'?'Server default':'Inherited from game');
   if(rule.source==='client'){
@@ -144,6 +153,7 @@ function renderRules(){
    extra.textContent=rule.suggested===null?t('Not set by host yet'):t('Suggested value')+': '+t(rule.suggested);
    desc.append(name,hint,source,extra);
   }else desc.append(name,hint,source);
+  desc.append(help);
   const controls=document.createElement('div');controls.className='rule-controls';
   let current=pending.get(rule.key)??rule.effective??rule.suggested??'';
   let setControl:(v:string)=>void;
@@ -236,6 +246,7 @@ async function refreshStatus() {
   const res=await api('/api/status',{cache:'no-store'});
   if(!res.ok) throw new Error(t("Supervisor unavailable"));
   const data=await res.json();
+  updateModStatus(data.state,data.clean_stop);
   document.getElementById('server-state')!.textContent=data.state==='ready'?t('UDP listening'):t(data.state);
   const chip=document.getElementById('server-state')!;chip.className='yu-chip '+(data.state==='ready'?'yu-chip-success':data.state==='stopped'?'':'yu-chip-warning');
   document.getElementById('world')!.textContent=data.world;
@@ -248,7 +259,7 @@ async function refreshStatus() {
   for(const e of [...data.events].reverse()){const row=document.createElement('div');const label=document.createElement('strong');label.textContent=locale==='pt-BR'?t(e.event):e.event.replaceAll('_',' ');const time=document.createElement('time');time.dateTime=e.at;time.textContent=new Date(e.at).toLocaleString(locale);row.append(label,time);events.append(row);}
   if(!data.events.length)events.textContent=t("No recent events.");
   for(const b of buttons) b.disabled=controlBusy||!(b.dataset.action==='start'?data.state==='stopped':b.dataset.action==='backup'?data.state==='stopped'&&data.clean_stop:['ready','starting'].includes(data.state));
- } catch {document.getElementById('server-state')!.textContent=t("Supervisor unavailable");for(const b of buttons)b.disabled=true;}
+ } catch {updateModStatus('unavailable',false);document.getElementById('server-state')!.textContent=t("Supervisor unavailable");for(const b of buttons)b.disabled=true;}
 }
 for(const b of buttons)b.addEventListener('click',async()=>{
  if(controlBusy)return;const action=b.dataset.action!;
