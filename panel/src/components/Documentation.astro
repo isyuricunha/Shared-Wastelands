@@ -1,4 +1,5 @@
 ---
+import ModSetup from "./ModSetup.astro";
 const sections = [
   {
     "id": "install",
@@ -30,7 +31,9 @@ const sections = [
     "id": "mods",
     "title": "Manage mods",
     "paragraphs": [
-      "Recommended: activate your desired mods in the Kenshi launcher, join as a verified administrator or owner, then select Game Options → Mods → Use My Mods for This World. This copies the client’s exact fingerprint list to the world.",
+      "Export the saved list from this web panel after registering your mods in the game. The resulting mods.txt can be imported into another Shared Wastelands world. Import does not read your PC or download any mods.",
+      "On the server: /data/worlds/<world>/mods.txt (inside the game container). The web panel downloads it in a portable form. The file does not come from the Kenshi launcher.",
+      "data/mods.cfg lists enabled mods and their order; data/__mods.list is the launcher's list. Neither contains all required fingerprint data. Steam Workshop IDs and collections are not mods.txt files.",
       "Open Mods to see the registered list. Export mods.txt to preserve a copy. To edit or import, stop the server gracefully from Overview, make a backup, then add, remove or reorder entries and confirm Save mod list. Start the server again afterward.",
       "A mod row contains name|version|crc; a plugin row contains lowercase dll|crc. Active mod order matters; plugin names are sorted. The mod uses a file-size-prefixed CRC32 and exact versions. Do not fabricate hashes or paste Workshop IDs in their place.",
       "No list is not the same as an empty registered list. No list disables comparisons. A registered empty list expects no mods or plugins. Accepted warns on mismatches; Rejected refuses incompatible new connections, with upstream exceptions for unreadable files and authorized administrators. Existing connections are not disconnected.",
@@ -67,7 +70,7 @@ const sections = [
 <section id="docs-view" class="view" hidden aria-labelledby="docs-heading">
 <header class="page-heading"><div><p class="eyebrow">Documentation</p><h1 id="docs-heading">Server guide</h1><p class="muted">Installation, administration, mods and recovery — all in one place.</p></div></header>
 <div class="surface docs-toc"><h2>On this page</h2><nav aria-label="Documentation">{sections.map(s=><a href={'#docs-'+s.id}>{s.title}</a>)}</nav></div>
-{sections.map(s=><article id={'docs-'+s.id} class="surface doc-article" tabindex="-1"><h2>{s.title}</h2>{s.paragraphs.map(p=><p>{p}</p>)}{s.id==='mods'&&<a href="#mods-view">Open Mods</a>}{s.id==='rules'&&<a href="#rules-view">Open World rules</a>}</article>)}
+{sections.map(s=><article id={'docs-'+s.id} class="surface doc-article" tabindex="-1"><h2>{s.title}</h2>{s.id==='mods'&&<ModSetup/>}{s.paragraphs.map(p=><p>{p}</p>)}{s.id==='mods'&&<a href="#mods-view">Open Mods</a>}{s.id==='rules'&&<a href="#rules-view">Open World rules</a>}</article>)}
 <section class="surface doc-article" id="docs-resources" tabindex="-1"><h2>Official resources</h2><div class="docs-links">
 <a href="https://github.com/isyuricunha/Shared-Wastelands#quick-start" target="_blank" rel="noopener noreferrer">Ready-to-use Compose</a>
 <a href="https://github.com/isyuricunha/Shared-Wastelands" target="_blank" rel="noopener noreferrer">Full repository guide</a>

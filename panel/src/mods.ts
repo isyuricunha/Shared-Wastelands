@@ -22,7 +22,9 @@ function status(){
  known.disabled=!baseline||busy;
  ($('mods-reload') as HTMLButtonElement).disabled=busy||edited;
  ($('mod-import-btn') as HTMLButtonElement).disabled=!baseline||busy;
- ($('mod-export') as HTMLButtonElement).disabled=!baseline||busy;
+ ($('mod-export') as HTMLButtonElement).disabled=!baseline?.known||busy;
+ $('mod-empty-message').hidden=!baseline||baseline.known||edited;
+ $('mod-export-note').hidden=!baseline||baseline.known;
  for(const el of document.querySelectorAll<HTMLInputElement|HTMLButtonElement>('#mod-active button,#mod-plugins button,#mod-add input,#mod-add button,#plugin-add input,#plugin-add button'))el.disabled=!baseline||busy||!draft.known||el.dataset.edge==='true';
 }
 function rowButton(label:string,action:()=>void,disabled=false){
@@ -94,11 +96,11 @@ export function initMods(){
    const valid=(rows:string[],plugin:boolean)=>{const names=new Set<string>();return rows.every(row=>{const a=row.split('|');if(a.length!==(plugin?2:3)||!a[0]||a[0]!==a[0].trim()||new TextEncoder().encode(row).length>512||/[\x00-\x1f\x7f]/.test(row)||names.has(a[0])||(!plugin&&!/^-?\d+$|^\?$/.test(a[1]))||!/^([0-9a-f]{8}|-1|\?)$/.test(a[a.length-1])||(plugin&&(a[0]!==a[0].toLowerCase()||a[0].includes('/')||a[0].includes('\\'))))return false;names.add(a[0]);return true;});};
    if(!valid(next.active,false)||!valid(next.plugins,true))throw Error();
    draft=next;render();say('Imported into draft. Review and save.');
-  }catch{say('Invalid mods.txt format');}
+  }catch{say('Import failed. Choose a Shared Wastelands mods.txt exported from a registered world, not Kenshi data/mods.cfg or a Workshop collection.');}
   finally{busy=false;render();}
  });
  $('mod-export').addEventListener('click',()=>{
-  if(!baseline)return;
+  if(!baseline?.known)return;
   const v=baseline;const text='# Shared Wastelands world mod list\nknown='+Number(v.known)+'\nhash='+v.hash+'\n'+v.active.map(x=>'a='+x+'\n').join('')+v.plugins.map(x=>'p='+x+'\n').join('');
   const url=URL.createObjectURL(new Blob([text],{type:'text/plain'}));const link=document.createElement('a');link.href=url;link.download='mods.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  });
@@ -121,6 +123,6 @@ export function initMods(){
   catch(e){say(errorText(e,'Could not save mod list'));}
   finally{busy=false;render();}
  });
- const activate=()=>{if(location.hash==='#mods-view'&&!baseline&&!busy)void load();};
+ const activate=()=>{if(location.hash==='#mods-view'&&!busy&&!dirty())void load();};
  window.addEventListener('hashchange',activate);activate();
 }

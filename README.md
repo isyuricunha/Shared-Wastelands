@@ -164,14 +164,19 @@ The panel supports English and Brazilian Portuguese, including rule labels and m
 
 Shared Wastelands compares client-side mods against a persistent world list. **It does not install the actual mods on the server.** Each player must have the actual game files and matching client version.
 
-### Recommended: register your exact client list
+### First-time setup — no import required
 
-1. Activate your preferred mods in the Kenshi launcher.
-2. Join the dedicated world as a verified administrator or owner.
-3. Open **Game Options → Mods → Use My Mods for This World**.
-4. In Game Options, choose the **Different Mods** policy.
+1. On your PC, enable Shared Wastelands and your desired gameplay mods in the Kenshi launcher. Set the load order and launch.
+2. Keep the dedicated server running and join the multiplayer world.
+3. In the web panel, open **Access** and set or reveal the owner password. In the game chat type `/login YOUR_OWNER_PASSWORD`, replacing the placeholder with your actual owner password. A player already listed and logged in as an administrator can also register the list.
+4. Inside the running world, open the pause menu, then **MULTIPLAYER → GAME OPTIONS → MODS**.
+5. Click **USE MY MODS FOR THIS WORLD**, then confirm **YES**.
+6. Back in the web panel, open **Mods → Reload mod list**. The server writes the list automatically. Do not stop the game or import a file for this workflow.
+7. Choose **Different Mods** in World rules to configure the mismatch policy.
 
-The server records the active mods, versions, checksums and order in `mods.txt`. A missing list is not automatically populated by the first player. With no list, compatibility is not checked. A registered empty list means that the world expects zero mods/plugins.
+If the button is disabled, verify your in-game administrator/owner login and that you are in a running multiplayer world. A registration refusal may indicate that the game could not read its own mod list or files.
+
+The server writes exact names, versions, checksums and order to `/data/worlds/<world>/mods.txt` inside the game container. The first player does not register the list automatically. No registered list means no compatibility checks; a registered empty list expects zero mods/plugins.
 
 | Policy | New connections |
 | --- | --- |
@@ -180,9 +185,20 @@ The server records the active mods, versions, checksums and order in `mods.txt`.
 
 Changing the list or policy never kicks already connected clients. The upstream server reads a changed list at the next greeting. Use the same mod version and files on every client for reliable multiplayer.
 
-### Edit the list in the web panel (development branch)
+### Where do I get mods.txt? Import and export
 
-Open **Mods** to see the registered list and individual versions/checksums. Export the existing list, then stop the game cleanly and make a backup before changing it. Import a genuine `mods.txt`, or add, remove and reorder records; confirm **Save mod list**, then start the game again. Compatibility policy remains in World rules, linked from Mods.
+There is no verified standalone client-side export of this format. First register your client list using the steps above, then use **Mods → Export saved list** in the web panel. The exported file is a portable compatibility list, not a modpack. You can reuse it in another server with **Import existing mods.txt**.
+
+| File | Origin | Can the panel import it? |
+| --- | --- | --- |
+| `mods.txt` | Shared Wastelands server, after in-game registration | Yes |
+| `data/mods.cfg` | Kenshi launcher: active mod filenames and order | No; missing version and checksum data |
+| `data/__mods.list` | Kenshi launcher list | No |
+| Workshop collection or item IDs | Steam | No |
+
+### Edit or import an existing list (development branch)
+
+Export the saved list first if one exists. Stop the game cleanly from Overview, create a backup, import the existing `mods.txt` or manually edit genuine rows, then confirm **Save mod list** and start the game again. Manual editing is an advanced option; do not invent checksums. Compatibility policy remains in World rules, linked from Mods.
 
 Imports modify a draft, not the game files. The panel accepts the upstream format (up to 1024 active mods and 1024 plugin DLLs, each row at most 512 UTF-8 bytes). Active mods are kept in load order; plugin filenames are lowercase and sorted. The web panel does not compute fingerprints from arbitrary downloads, invent checksums or install Workshop items. Its editing validation is intentionally stricter than the upstream text parser; malformed existing files require offline review.
 

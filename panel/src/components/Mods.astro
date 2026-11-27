@@ -1,10 +1,10 @@
-
+---
+import ModSetup from "./ModSetup.astro";
+---
 <section id="mods-view" class="view" hidden aria-labelledby="mods-heading">
 <header class="page-heading"><div><p class="eyebrow">Configuration</p><h1 id="mods-heading">Mods</h1><p class="muted">Manage the world’s mod compatibility list, not server-side installations.</p></div><button id="mods-reload" class="yu-btn yu-btn-outline" type="button">Reload mod list</button></header>
-<section class="surface">
- <h2>How to register mods</h2>
- <p>Activate the mods in the Kenshi launcher, join as an administrator or owner, then open Game Options → Mods → Use My Mods for This World.</p>
- <p class="muted">The game supplies the real mod names, versions, checksums and load order. Workshop IDs alone are not enough. The server does not download or install gameplay mods.</p>
+<section class="surface" id="mod-onboarding">
+ <ModSetup/>
  <a href="#docs-mods">Read the mod management guide</a>
 </section>
 <section class="surface" aria-labelledby="mod-policy-heading">
@@ -14,17 +14,22 @@
 </section>
 <section class="surface">
  <div class="section-head"><div><h2>World mod list</h2><p id="mod-summary" role="status">Loading mod list…</p></div><span id="mod-list-state" class="yu-chip"></span></div>
+ <p id="mod-empty-message" class="mod-empty" hidden role="status">No registered list yet. Follow the steps above to create one from your game.</p>
  <p class="muted" id="mod-edit-state">Stop the server safely before editing mods</p>
  <label for="mod-known">List status</label>
  <select id="mod-known" class="yu-input" disabled><option value="false">No list (no compatibility checks)</option><option value="true">Registered list (including an empty list)</option></select>
  <details class="mod-help"><summary>What does an empty list mean?</summary><p>No list disables comparisons. A registered empty list means the world expects no mods or plugin DLLs. These states are different.</p></details>
- <div class="actions mod-tools"><button id="mod-import-btn" class="yu-btn yu-btn-outline" type="button" disabled>Import mods.txt</button><input id="mod-import" type="file" accept=".txt,text/plain" hidden/><button id="mod-export" class="yu-btn yu-btn-outline" type="button" disabled>Export mods.txt</button><button id="mod-discard" class="yu-btn yu-btn-outline" type="button" disabled>Discard edits</button></div>
+ <h3>Import and export are for existing world lists</h3>
+ <p>Export the saved list from this web panel after registering your mods in the game. The resulting mods.txt can be imported into another Shared Wastelands world. Import does not read your PC or download any mods.</p>
+ <details class="mod-help"><summary>Where is mods.txt?</summary><p>On the server: /data/worlds/&lt;world&gt;/mods.txt (inside the game container). The web panel downloads it in a portable form. The file does not come from the Kenshi launcher.</p><p><strong>Kenshi launcher files are not importable here.</strong></p><p>data/mods.cfg lists enabled mods and their order; data/__mods.list is the launcher's list. Neither contains all required fingerprint data. Steam Workshop IDs and collections are not mods.txt files.</p></details>
+ <div class="actions mod-tools"><button id="mod-import-btn" class="yu-btn yu-btn-outline" type="button" disabled>Import existing mods.txt</button><input id="mod-import" type="file" accept=".txt,text/plain" hidden/><button id="mod-export" class="yu-btn yu-btn-outline" type="button" disabled>Export saved list</button><button id="mod-discard" class="yu-btn yu-btn-outline" type="button" disabled>Discard edits</button></div>
+ <p id="mod-export-note" class="muted" hidden>Nothing to export yet. Register your mods in the game first.</p>
  <p class="muted">Import replaces the draft only. Saving requires confirmation and a cleanly stopped server.</p>
  <h3>Active mods — load order</h3><div id="mod-active" class="mod-rows"></div>
- <details><summary>Add a mod</summary><form id="mod-add" class="mod-add"><label>Mod name<input name="name" class="yu-input" required maxlength="480"/></label><label>Version<input name="version" class="yu-input" required pattern="-?[0-9]+" inputmode="numeric"/></label><label>Checksum<input name="crc" class="yu-input" required pattern="[0-9a-f]{8}" placeholder="00000000" maxlength="8"/></label><button class="yu-btn yu-btn-outline" type="submit">Add mod</button></form></details>
+ <h3>Manual editing (advanced)</h3><details><summary>Add a mod</summary><form id="mod-add" class="mod-add"><label>Mod name<input name="name" class="yu-input" required maxlength="480"/></label><label>Version<input name="version" class="yu-input" required pattern="-?[0-9]+" inputmode="numeric"/></label><label>Checksum<input name="crc" class="yu-input" required pattern="[0-9a-f]{8}" placeholder="00000000" maxlength="8"/></label><button class="yu-btn yu-btn-outline" type="submit">Add mod</button></form></details>
  <h3>Plugin DLLs</h3><div id="mod-plugins" class="mod-rows"></div>
  <details><summary>Add a plugin</summary><form id="plugin-add" class="mod-add"><label>Plugin file name<input name="name" class="yu-input" required maxlength="480" placeholder="example.dll"/></label><label>Checksum<input name="crc" class="yu-input" required pattern="[0-9a-f]{8}" placeholder="00000000" maxlength="8"/></label><button class="yu-btn yu-btn-outline" type="submit">Add plugin</button></form></details>
- <details class="mod-help"><summary>Where do I get checksums?</summary><p>Use a list exported from this mod or recorded by the game. The upstream fingerprint includes the file size in the CRC32 calculation; a generic checksum tool may produce the wrong value. Never guess a version or checksum.</p></details>
+ <details class="mod-help"><summary>Where do I get checksums?</summary><p>Use real rows from a previously registered server list. The upstream checksum includes the file size before the contents, so a generic CRC32 tool is not sufficient. Never invent versions or checksums.</p></details>
  <div class="form-footer"><span id="mod-dirty" class="muted">No unsaved changes</span><button id="mod-save" class="yu-btn yu-btn-primary" type="button" disabled>Save mod list</button></div>
  <p id="mod-message" role="status"></p>
 </section>

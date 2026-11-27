@@ -1,0 +1,33 @@
+---
+const steps = [
+  {
+    "title": "Activate the mods",
+    "body": "In the Kenshi launcher on your PC, enable Shared Wastelands and all the gameplay mods you want. Set their load order and launch the game."
+  },
+  {
+    "title": "Join the world",
+    "body": "Keep the dedicated server running and connect to it from Kenshi. If the world has a join password, enter it normally."
+  },
+  {
+    "title": "Log in as owner",
+    "body": "In the web panel, open Access and set or reveal the owner password. In the game chat, type the command below, replacing the placeholder with that password. An already authorized administrator can also register mods."
+  },
+  {
+    "title": "Register your list in the game",
+    "body": "While inside the multiplayer world, open the pause menu, then MULTIPLAYER → GAME OPTIONS → MODS. Click USE MY MODS FOR THIS WORLD and confirm YES."
+  },
+  {
+    "title": "Refresh the web panel",
+    "body": "Return to Mods in this panel and click Reload mod list. The server has already saved the exact names, versions, checksums and order. You do not need to import anything or stop the server for this method."
+  }
+];
+---
+<div class="mod-setup">
+ <p class="eyebrow">First-time setup</p>
+ <h2>Register mods directly from Kenshi</h2>
+ <p>No file to import? Start here.</p>
+ <ol class="setup-steps">
+ {steps.map((step,i)=><li><div><h3>{step.title}</h3><p>{step.body}</p>{i===2&&<><pre><code>/login YOUR_OWNER_PASSWORD</code></pre><a href="#access">Open Access to configure owner password</a></>}</div></li>)}
+ </ol>
+ <details class="mod-help"><summary>Troubleshooting</summary><p>If the in-game button is disabled, check that you are inside the running multiplayer world and logged in as owner or an authorized administrator. If registration is refused, the game may not have been able to read its own mod list or files. Resolve that in the game before retrying.</p></details>
+</div>
