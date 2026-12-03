@@ -95,7 +95,7 @@ try:
         assert json.load(response)["value"]==world_password
     assert world_password.encode() not in request("/api/status")[1]
     print("Password reveal: authenticated, same-origin, allowlisted, non-cacheable, separate from general APIs: PASS")
-    rules=json.loads(body);assert len(rules["rules"])==27
+    rules=json.loads(body);assert len(rules["rules"])==28
     lookup={row["key"]:row for row in rules["rules"]}
     assert lookup["gp.gdm"]["source"]=="file" and lookup["gp.gdm"]["effective"]=="1.5"
     assert lookup["profilecap"]["source"]=="server-default" and lookup["profilecap"]["effective"]=="3"
@@ -103,6 +103,8 @@ try:
     assert lookup["gp.bl"]["source"]=="client" and lookup["gp.bl"]["effective"] is None and lookup["gp.bl"]["suggested"]=="on"
     assert lookup["gt.attacks"]["source"]=="client" and lookup["gt.attacks"]["effective"] is None and lookup["gt.attacks"]["suggested"] is None
     assert lookup["gt.attacks"]["kind"]=="choice" and len(lookup["gt.attacks"]["choices"])==6
+    assert lookup["loadpause"]["effective"]=="Keep running"
+    assert {c["wire"] for c in lookup["timemode"]["choices"]}=={"fixed","consensus","vote","latest","locked"}
     assert lookup["gp.gdm"]["min"]==0.01 and lookup["gp.gdm"]["max"]==100
     before=docker("exec",game,"sha256sum","/data/worlds/default/rules.txt")
     assert request("/api/rules")[0]==200
@@ -130,10 +132,10 @@ try:
         assert value.encode() not in request("/api/rules")[1]
     code,body=request("/api/rules");assert code==200
     updated=json.loads(body)
-    assert change({"gp.bl":"off","gt.attacks":"Rare","profilecap":"5"},revision=updated["revision"])==200
+    assert change({"gp.bl":"off","gt.attacks":"Rare","profilecap":"5","timemode":"Latest choice wins","loadpause":"Pause everyone"},revision=updated["revision"])==200
     code,body=request("/api/rules");assert code==200
     lookup={row["key"]:row for row in json.loads(body)["rules"]}
-    assert all(lookup[k]["source"]=="file" and lookup[k]["effective"]==v for k,v in {"gp.bl":"off","gt.attacks":"Rare","profilecap":"5"}.items())
+    assert all(lookup[k]["source"]=="file" and lookup[k]["effective"]==v for k,v in {"gp.bl":"off","gt.attacks":"Rare","profilecap":"5","timemode":"Latest choice wins","loadpause":"Pause everyone"}.items())
     # Verify the real server accepted the file update, not merely the HTTP response.
     wait_for(lambda: "rules: rules.txt edit taken" in docker("exec",game,"cat","/data/worlds/default/shared-wastelands-server.log"))
     print("Panel authentication, assets, CSRF, validation, stale revision and live rule reload: PASS")

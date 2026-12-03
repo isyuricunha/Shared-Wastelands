@@ -297,12 +297,32 @@
         "label": "Everyone agrees"
       },
       {
+        "wire": "latest",
+        "label": "Latest choice wins"
+      },
+      {
         "wire": "locked",
         "label": "Normal speed only"
       }
     ]
   },
   "menupause": {
+    "group": "coop",
+    "kind": "choice",
+    "default": "Keep running",
+    "suggested": null,
+    "choices": [
+      {
+        "wire": "run",
+        "label": "Keep running"
+      },
+      {
+        "wire": "pause",
+        "label": "Pause everyone"
+      }
+    ]
+  },
+  "loadpause": {
     "group": "coop",
     "kind": "choice",
     "default": "Keep running",

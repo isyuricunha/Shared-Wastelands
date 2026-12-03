@@ -19,11 +19,11 @@ RUN gcc -O2 -s -DHAS_FCNTL -DHAS_POLL -DHAS_INET_PTON -DHAS_INET_NTOP -DHAS_MSGH
 
 
 FROM ubuntu:26.04
-ARG PACKAGE_VERSION=0.4.5
-ARG SERVER_SHA256=c4ca86fa9f6cb51c9a2493ddba6f3e557aa96e5b0eefa4249e0025f8d64151df
+ARG PACKAGE_VERSION=0.4.6
+ARG SERVER_SHA256=34029db4f23149b4ea46527f4e502f54e9020b6c548c0caa417275292b3b05d0
 LABEL org.opencontainers.image.source="https://github.com/isyuricunha/Shared-Wastelands" \
       org.opencontainers.image.version="${PACKAGE_VERSION}" \
-      org.shared-wastelands.upstream.version="0.4.5" \
+      org.shared-wastelands.upstream.version="0.4.6" \
       org.opencontainers.image.licenses="MIT AND AGPL-3.0-only" \
       org.opencontainers.image.description="Shared Wastelands dedicated server (Wine runtime)"
 RUN apt-get update && apt-get install -y --no-install-recommends wine wine64 python3 ca-certificates && rm -rf /var/lib/apt/lists/* \

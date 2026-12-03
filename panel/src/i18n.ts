@@ -162,6 +162,7 @@ const pt: Record<string,string> = {
   "Admin only": "Somente administrador",
   "Slowest wins": "Menor velocidade prevalece",
   "Everyone agrees": "Consenso de todos",
+  "Latest choice wins": "Última escolha prevalece",
   "Normal speed only": "Somente velocidade normal",
   "Keep running": "Continuar rodando",
   "Pause everyone": "Pausar para todos",
@@ -420,6 +421,10 @@ const rules: Record<string,[string,string]> = {
   "timemode": [
     "Controle da velocidade do jogo",
     "Quem pode definir a velocidade do jogo."
+  ],
+  "loadpause": [
+    "Carregamento de áreas",
+    "No modo Menor velocidade prevalece, define se carregar novas áreas pausa o mundo para todos."
   ],
   "menupause": [
     "Menus e construção",

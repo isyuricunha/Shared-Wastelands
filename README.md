@@ -14,7 +14,7 @@ A containerized distribution of the [Shared Wastelands](https://github.com/Melau
 | --- | --- |
 | Host | Linux AMD64/x86-64, including tested non-AVX2 Ivy Bridge-class CPUs |
 | Container runtime | Docker Engine and Docker Compose v2 |
-| Game server | Original Shared Wastelands 0.4.5, running through Wine |
+| Game server | Original Shared Wastelands 0.4.6, running through Wine |
 | Client | Kenshi with the matching Shared Wastelands mod and compatible game version |
 | Network | Reachable UDP port 27016; optional panel TCP 27017 |
 | ARM64 | Not supported for the full runtime; native core tests do not establish compatibility |
@@ -27,7 +27,7 @@ The original Windows x64 executable is packaged without proprietary Kenshi game 
 
 Create an empty directory, save the following as `compose.yaml`, and edit the bind address on the game port to your reachable VPN or authorized public interface. The default loopback address permits local testing only. No repository clone, build or separate `.env` file is required.
 
-This example pins the verified published packaging release `docker-0.5.0` (upstream mod 0.4.5). Newer features described on the development branch, including the Mods workspace, may require the next published release; check [Releases](https://github.com/isyuricunha/Shared-Wastelands/releases) before upgrading.
+This example pins the previously published packaging release `docker-0.5.0` (upstream mod 0.4.5). For upstream 0.4.6 (protocol 187), use the 0.4.6 compatibility tag once publication is verified. All players must update their mod. Back up the stopped world before upgrading. The new LOADING AREAS rule defaults to Keep running; GAME SPEED CONTROL also supports Latest choice wins. Newer features described on the development branch, including the Mods workspace, may require the next published release; check [Releases](https://github.com/isyuricunha/Shared-Wastelands/releases) before upgrading.
 
 ```yaml
 services:
@@ -286,7 +286,7 @@ Use the full [compose.yaml](compose.yaml) for local builds. A single reusable de
 - Container lifecycle and ENet transport: `bash docker/tests/smoke.sh shared-wastelands:local`.
 - Panel security, lifecycle and backup recovery: `python3 docker/tests/panel.py shared-wastelands:local`.
 - GitHub Actions runs native-core checks on AMD64 and ARM64 and tests the AMD64 container, panel and backup recovery before semantic-release and registry pushes.
-- Downstream releases use `docker-vX.Y.Z` tags, separate from upstream game/mod releases. Image tags: `docker-X.Y.Z` and upstream compatibility alias `0.4.5`. The alias may move between packaging releases; pin a docker-X.Y.Z tag or digest for reproducibility.
+- Downstream releases use `docker-vX.Y.Z` tags, separate from upstream game/mod releases. Image tags: `docker-X.Y.Z` and upstream compatibility alias `0.4.6`. The alias may move between packaging releases; pin a docker-X.Y.Z tag or digest for reproducibility.
 - GHCR uses the built-in GITHUB_TOKEN with packages: write; no additional GitHub token secret is required. If access is denied, check the package permissions. Docker Hub requires DOCKERHUB_USERNAME and DOCKERHUB_TOKEN repository secrets. A missing Docker Hub credential skips its publish step and reports a warning.
 - Do not deploy an untested architecture or automatically replace the live server.
 

@@ -79,7 +79,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-          for tag in "docker-$VERSION" 0.4.5; do
+          for tag in "docker-$VERSION" 0.4.6; do
             docker tag shared-wastelands:release "ghcr.io/isyuricunha/shared-wastelands:$tag"
             docker push "ghcr.io/isyuricunha/shared-wastelands:$tag"
           done
@@ -96,7 +96,7 @@ jobs:
           fi
           docker image inspect shared-wastelands:release >/dev/null
           printf '%s' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
-          for tag in "docker-$VERSION" 0.4.5; do
+          for tag in "docker-$VERSION" 0.4.6; do
             docker tag shared-wastelands:release "$DOCKERHUB_USERNAME/shared-wastelands:$tag"
             docker push "$DOCKERHUB_USERNAME/shared-wastelands:$tag"
           done

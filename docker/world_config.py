@@ -106,7 +106,7 @@ class RulesEditor:
         if revision != self.revision(old):
             raise ValueError("Rules changed; reload before saving")
         allowed = {row["key"] for row in rows} | {"world password", "admin password", "owner password"}
-        if not isinstance(changes, dict) or not 1 <= len(changes) <= 30:
+        if not isinstance(changes, dict) or not 1 <= len(changes) <= len(allowed):
             raise ValueError("Invalid configuration")
         for k, v in changes.items():
             if k not in allowed or not isinstance(v, str) or not v.strip() or len(v)>128 or any(c in v for c in "\r\n\x00"):

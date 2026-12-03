@@ -2,5 +2,5 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p docker/vendor
-curl --fail --location --retry 3 -o docker/vendor/SharedWastelandsServer.exe https://github.com/isyuricunha/Shared-Wastelands/releases/download/docker-v0.4.5/SharedWastelandsServer.exe
-echo 'c4ca86fa9f6cb51c9a2493ddba6f3e557aa96e5b0eefa4249e0025f8d64151df  docker/vendor/SharedWastelandsServer.exe' | sha256sum -c -
+curl --fail --location --retry 3 -o docker/vendor/SharedWastelandsServer.exe https://github.com/isyuricunha/Shared-Wastelands/releases/download/upstream-server-0.4.6/SharedWastelandsServer.exe
+echo '34029db4f23149b4ea46527f4e502f54e9020b6c548c0caa417275292b3b05d0  docker/vendor/SharedWastelandsServer.exe' | sha256sum -c -
